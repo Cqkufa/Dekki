@@ -1,0 +1,5 @@
+Fotos propias de Dekki
+
+Subí acá una imagen con el nombre exacto de la carta, por ejemplo "Lionel Messi.jpg".
+Sirve .jpg, .png o .webp. Mejor si es vertical y pesa menos de 300 KB.
+Reemplaza el dibujo de esa carta la próxima vez que se publique la página.

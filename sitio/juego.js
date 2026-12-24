@@ -13,6 +13,8 @@ const SUBIR = [2, 3, 4, 5, 6];
 const MULTI = SUBIR.reduce((a, n) => [...a, a.at(-1) + n], [1]).map((n, i) => i ? n * 1.05 : 1);
 const PREMIO_QUIZ = 40, QUIZ_POR_DIA = 5;
 const PREMIO_MAYOR = 15, TOPE_MAYOR = 10, TURNOS_MEMO = 16, PREMIO_MEMO = 60, PREMIO_RETOS = 100;
+const TOPE_EXTRA = 10, PLATA_TOPE = 60, PREMIO_TRIVIA = 20, INTENTOS = 6, PUNTOS_RECICLO = [1, 3, 5], META_RECICLO = 5; // lo que se gana jugando
+const RUEDA = [[0, 40], [1], [0, 80], [2], [0, 150], [1], [0, 300], [3]]; // [tiradas, plata], mismo orden que en el servidor
 const RETOS = { tirar: n => `Tirá ${n} cartas`, quiz: n => `Acertá ${n} en ¿Quién es?`, vender: n => `Vendé ${n} cartas`, mayor: n => `Acertá ${n} en ¿Cuál vale más?`, nuevas: n => `Conseguí ${n} cartas nuevas`, memo: () => 'Ganá el memotest', epica: () => 'Sacá una épica o mejor' };
 const PRECIO = { una: 120, diez: 1100 };
 const MARGEN = 1.25, REBAJA = .15; // los sobres cuestan un 25% mas de lo que rinden en promedio; oferta del dia: -15%
@@ -180,7 +182,7 @@ function seccionGuardada() {
   try { const t = sessionStorage.getItem('figus-seccion'); sessionStorage.removeItem('figus-seccion'); return ['coleccion', 'albumes', 'tienda', 'adivina'].includes(t) ? t : 'tirar'; } catch { return 'tirar'; }
 }
 let tab = seccionGuardada(), ultima = null, lote = null, loteDe = null, filtro = '', mostrar = 60, album = null, anim = false, quiz = null, juego = null, vuelta = null; // vuelta: lo que se acaba de destapar en un minijuego
-const F = { q: '', cat: '', r: '', ord: 'nuevo', qa: '', cata: '', qd: '', qq: '', qj: '' };
+const F = { q: '', cat: '', r: '', ord: 'nuevo', qa: '', cata: '', qd: '', qq: '', qj: '', qc: '' };
 const T = { con: null, doy: [], quiero: [], lista: null }; // tradeo a medio armar
 const GRUPOS = { '': 'Todos', top: 'Especiales', cat: 'Categoría entera', ...CATS };
 
@@ -339,6 +341,9 @@ adivina() {
   if (!juego) return hubJuegos();
   if (juego === 'mayor') return verMayor();
   if (juego === 'memo') return verMemo();
+  if (juego === 'trivia') return verTrivia();
+  if (juego === 'diaria') return verDiaria();
+  if (juego === 'ruleta') return verRuleta();
   const quedan = QUIZ_POR_DIA - E.quiz;
   if (!quiz && quedan > 0) return VOLVER + '<h2>¿Quién es?</h2><p class="nota">Buscando personaje…</p>';
   if (!quiz) return `${VOLVER}<h2>¿Quién es?</h2><div class="barra"></div><div class="vacio"><h3>Ya jugaste las ${QUIZ_POR_DIA} de hoy</h3><p>Mañana hay más.</p></div>`;
@@ -353,16 +358,56 @@ adivina() {
 const VOLVER = '<button class="claro" data-do="volverJuegos">Volver a los juegos</button>';
 const cobrable = ([k, n]) => !E.cobrados.includes(k) && (E.hecho[k] || 0) >= n;
 function hubJuegos() {
-  const { mayor, memo } = E.juegos, quedan = QUIZ_POR_DIA - E.quiz;
-  const ficha = (k, n, d, estado, listo) => `<button class="jueguito" data-do="jugarA" data-k="${k}"><span class="ico" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#ffd66b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${{ quien: 'M11 11a5 5 0 1 1 7 5c-2 1-2 2-2 4M16 26v.1', mayor: 'M9 27V7M4 12l5-5 5 5M23 5v20M18 20l5 5 5-5', memo: 'M5 5h9v9H5zM18 5h9v9h-9zM5 18h9v9H5zM18 18h9v9h-9z' }[k]}"/></svg></span><h3>${n}</h3><span>${d}</span><small>${listo ? 'Listo por hoy' : estado}</small></button>`;
-  return `<h2>Juegos</h2><p class="nota">Ganá tiradas y plata. Se renueva todos los días.</p>
+  const { mayor, memo, trivia, diaria, ruleta, ganadas = 0 } = E.juegos, quedan = QUIZ_POR_DIA - E.quiz;
+  const ficha = (k, n, d, estado, listo) => `<button class="jueguito" data-do="jugarA" data-k="${k}"><span class="ico" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#ffd66b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${{ quien: 'M11 11a5 5 0 1 1 7 5c-2 1-2 2-2 4M16 26v.1', mayor: 'M9 27V7M4 12l5-5 5 5M23 5v20M18 20l5 5 5-5', memo: 'M5 5h9v9H5zM18 5h9v9h-9zM5 18h9v9H5zM18 18h9v9h-9z', trivia: 'M5 8h.1M11 8h16M5 16h.1M11 16h16M5 24h.1M11 24h10', diaria: 'M6 8h20v18H6zM6 14h20M11 4v6M21 4v6M16 18v4', ruleta: 'M16 4a12 12 0 1 0 0 24a12 12 0 1 0 0-24M16 4v24M4 16h24M7.500 7.500l17 17M24.500 7.500l-17 17' }[k]}"/></svg></span><h3>${n}</h3><span>${d}</span><small>${listo ? 'Listo por hoy' : estado}</small></button>`;
+  return `<h2>Juegos</h2><p class="nota">${ganadas < TOPE_EXTRA ? `Ganaste ${ganadas} de ${TOPE_EXTRA} tiradas extra. Se renueva a medianoche.` : `¡Ganaste las ${TOPE_EXTRA} tiradas extra de hoy! Hasta medianoche, los premios son en plata.`}</p>
   <section class="panel"><h3>Retos de hoy</h3><div class="retos">${E.retos.map(([k, n]) => { const v = Math.min(n, E.hecho[k] || 0), ya = E.cobrados.includes(k);
     return `<div><span><b>${RETOS[k]?.(n) || k}</b><small>${v} de ${n}</small><span class="progreso"><i style="width:${v / n * 100}%"></i></span></span><button class="rojo" data-do="cobrarReto" data-k="${k}" ${cobrable([k, n]) ? '' : 'disabled'}>${ya ? 'Cobrado' : '+1 tirada'}</button></div>`; }).join('')}</div>
   <p class="nota">Cobrá los tres y te llevás ${plata(PREMIO_RETOS)} más.</p></section>
   <div class="jueguitos">
+  ${ficha('ruleta', 'Ruleta', 'Un giro gratis por día. Hasta 3 tiradas.', 'Girala', ruleta)}
+  ${ficha('diaria', 'Carta del día', `Adiviná el personaje en ${INTENTOS} intentos. Es el mismo para todos.`, diaria ? `Intento ${diaria.v.length + 1} de ${INTENTOS}` : 'Sin empezar', diaria?.fin)}
+  ${ficha('trivia', 'Trivia', 'Cinco preguntas. Con 3 bien ganás una tirada; con 5, dos.', trivia ? `Pregunta ${trivia.i + 1} de 5` : 'Sin empezar', trivia?.fin)}
   ${ficha('quien', '¿Quién es?', `Foto borrosa, cuatro nombres. ${plata(PREMIO_QUIZ)} por acierto.`, `Te quedan ${quedan}`, !quedan)}
   ${ficha('mayor', '¿Cuál vale más?', `${plata(PREMIO_MAYOR)} por acierto y una tirada a los 5 y a los ${TOPE_MAYOR}. Si errás, se termina.`, mayor ? `Llevás ${mayor.n}` : 'Un intento por día', mayor?.fin)}
   ${ficha('memo', 'Memotest', `Encontrá los 6 pares en ${TURNOS_MEMO} turnos y ganás una tirada y ${plata(PREMIO_MEMO)}.`, memo ? `Turno ${memo.v + 1} de ${TURNOS_MEMO}` : 'Un intento por día', memo?.fin)}</div>`;
+}
+// "Ganaste 2 tiradas y $60". Pasado el tope del dia, las que sobran se pagan en plata
+function premio(n, dado = n, extra = 0) {
+  const p = extra + (n - dado) * PLATA_TOPE;
+  return `¡Ganaste ${[dado && (dado === 1 ? 'una tirada' : dado + ' tiradas'), p && plata(p)].filter(Boolean).join(' y ')}!`;
+}
+function verRuleta() {
+  const r = E.juegos.ruleta, col = ['#4b3894', '#ff4b3a', '#35246d', '#ffcd57'], g = 45 * Math.PI / 180;
+  const en = (a, d) => `${(d * Math.sin(a)).toFixed(1)} ${(-d * Math.cos(a)).toFixed(1)}`;
+  return `${VOLVER}<h2>Ruleta</h2><div class="ruleta"><svg class="rueda" viewBox="-110 -118 220 230" role="img" aria-label="Ruleta de premios"><circle r="106" fill="#ffcd57"/><g style="transform:rotate(${r ? -r.r * 45 : 0}deg)">
+  ${RUEDA.map(([t, p], i) => { const c = t === 3 ? 3 : t ? 1 : i % 4 ? 2 : 0; return `<path d="M0 0L${en((i - .5) * g, 99)}A99 99 0 0 1 ${en((i + .5) * g, 99)}Z" fill="${col[c]}"/><g transform="rotate(${i * 45})" fill="${c === 3 || c === 1 ? '#1a0a2e' : '#fff4e8'}"><text y="-${t ? 66 : 68}" font-size="${t ? 25 : 19}">${t || plata(p)}</text>${t ? `<text y="-52" font-size="10">${t === 1 ? 'tirada' : 'tiradas'}</text>` : ''}</g>`; }).join('')}</g>
+  <circle r="17" fill="#ffcd57"/><circle r="9" fill="#120b2b"/><path d="M-11-116h22L0-90z" fill="#fff4e8" stroke="#120b2b" stroke-width="3" stroke-linejoin="round"/></svg>
+  <button class="rojo" data-do="girarRueda" ${r ? 'disabled' : ''}>${r ? 'Mañana girás de nuevo' : 'Girar'}</button></div>`;
+}
+function verTrivia() {
+  const t = E.juegos.trivia; if (!t) return VOLVER + '<h2>Trivia</h2><p class="nota">Armando preguntas…</p>';
+  const puntos = `<div class="puntos" role="img" aria-label="${t.n} bien de ${t.hechas.length}">${[0, 1, 2, 3, 4].map(i => `<i class="${i < t.hechas.length ? t.hechas[i] ? 'bien' : 'mal' : i === t.i && !vuelta ? 'esta' : ''}"></i>`).join('')}</div>`;
+  if (t.fin && !vuelta) return `${VOLVER}<h2>Trivia</h2>${puntos}<div class="vacio"><h3>${t.n === 5 ? '¡Perfecto!' : `Acertaste ${t.n} de 5`}</h3><p>Mañana hay preguntas nuevas.</p></div>`;
+  const q = vuelta?.q || t.q, marca = o => !vuelta ? '' : o === vuelta.ok ? 'bien' : o === vuelta.r ? 'mal' : 'gris', p = porId.get(q.id);
+  const seguir = vuelta ? `<div class="barra"><h3>${vuelta.bien ? `¡Bien! +${plata(PREMIO_TRIVIA)}` : 'No era.'}</h3><button class="rojo" data-do="seguirTrivia">${t.fin ? 'Terminar' : 'Siguiente'}</button></div>` : '';
+  if (q.t === 'de') return `${VOLVER}<h2>¿De dónde es ${esc(p.n)}?</h2>${puntos}<div class="quiz"><div class="incognita ver">${foto(p)}</div><div class="opciones">${q.ops.map(o => `<button data-do="responderTrivia" data-r="${esc(o)}" class="${marca(o)}" ${vuelta ? 'disabled' : ''}>${esc(o)}</button>`).join('')}${seguir}</div></div>`;
+  return `${VOLVER}<h2>${q.t === 'no' ? `¿Quién <em>no</em> es de ${esc(q.s)}?` : `¿Quién es de ${esc(q.s)}?`}</h2>${puntos}<div class="duelos cuatro">${q.ops.map(id => { const o = porId.get(id); return `<button class="duelo ${marca(id)}" data-do="responderTrivia" data-r="${id}" ${vuelta ? 'disabled' : ''}>${foto(o)}<b>${esc(o.n)}</b></button>`; }).join('')}</div>${seguir}`;
+}
+function verDiaria() {
+  const x = E.juegos.diaria; if (!x) return VOLVER + '<h2>Carta del día</h2><p class="nota">Buscando la carta…</p>';
+  const { pistas: k, v } = x, p = porId.get(k.id), n = v.length, q = sinTilde(F.qc.trim()), usadas = new Set(v.map(y => y.id));
+  // da igual el orden de las palabras, y goku encuentra a Gokuu
+  const llano = t => sinTilde(t).replace(/ou|oo/g, 'o').replace(/uu/g, 'u'), qs = llano(q).split(/\s+/), sirve = y => { const t = llano(y.n); return qs.every(w => t.includes(w)); };
+  const cerca = y => llano(y.n).split(/\s+/).some(w => w.startsWith(qs[0]));
+  const hallados = q.length < 2 ? [] : P.filter(y => !usadas.has(y.id) && sirve(y)).sort((a, b) => cerca(b) - cerca(a) || b.v - a.v).slice(0, 6);
+  const dato = (t, y) => `<div class="${y ? '' : 'tapado'}"><small>${t}</small><b>${y || '?'}</b></div>`;
+  return `${VOLVER}<h2>Carta del día</h2><div class="diaria"><div><div class="incognita ${x.fin ? 'ver' : p ? n >= 5 ? 'media' : 'borrosa' : 'sin'}">${p ? foto(p) : '<b>?</b>'}</div></div><div>
+  <p class="mascara" aria-label="Nombre">${x.fin ? esc(p.n) : k.m.split(' ').map(w => `<span>${[...w].map(l => `<i>${l === '_' ? '' : esc(l)}</i>`).join('')}</span>`).join('')}</p>
+  <div class="datitos">${dato('Categoría', CATS[k.c])}${dato('Rareza', RAREZAS[k.r])}${dato('Serie', k.s && esc(k.s))}</div>
+  ${x.fin ? `<div class="barra"><h3>${x.gano ? n === 1 ? '¡A la primera!' : `¡La sacaste en ${n}!` : 'Se te escapó'}</h3><button class="rojo" data-do="compartirDiaria">Compartir</button></div><p class="nota">Mañana hay otra.</p>`
+    : `<input id="qc" type="search" autocomplete="off" placeholder="¿Quién es?" aria-label="Escribí un personaje" value="${esc(F.qc)}"><div class="hallados">${hallados.map(y => `<button data-do="probar" data-id="${y.id}">${foto(y)}<span><b>${esc(y.n)}</b><small>${esc(y.s)}</small></span></button>`).join('') || `<p class="nota">${q.length < 2 ? `Te quedan ${INTENTOS - n} intentos. Con cada error se abre una pista.` : 'No hay nadie con ese nombre.'}</p>`}</div>`}
+  ${n ? `<ul class="intentos">${[...v].reverse().map(y => { const o = porId.get(y.id); return `<li class="${y.ok ? 'bien' : ''}"><b>${esc(o.n)}</b><span>${y.ok ? '<i class="si">¡Era!</i>' : `<i class="${y.c ? 'si' : ''}">Categoría</i><i class="${y.s ? 'si' : ''}">Serie</i><i class="${y.r ? 'si' : ''}">Rareza</i><i class="vale">${y.v > 0 ? 'Vale más' : y.v < 0 ? 'Vale menos' : 'Vale igual'}</i>`}</span></li>`; }).join('')}</ul>` : ''}</div></div>`;
 }
 function verMayor() {
   const m = E.juegos.mayor; if (!m) return VOLVER + '<h2>¿Cuál vale más?</h2><p class="nota">Buscando cartas…</p>';
@@ -440,7 +485,7 @@ function pintar() {
   anim = false;
 }
 // ---------- Efectos ----------
-const quieto = matchMedia('(prefers-reduced-motion:reduce)');
+const quieto = matchMedia('(prefers-reduced-motion:reduce)'), sinMouse = matchMedia('(hover:none)');
 const COLORES = { 2: ['#8a35d1', '#5fd4ff', '#fff'], 3: ['#ef7a00', '#ffe58a', '#fff'], 4: ['#ff3d6e', '#ffe066', '#4dff9d', '#3dc8ff', '#a04dff', '#fff'] };
 function explotar(el, r) {
   const b = el.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) return;
@@ -583,11 +628,17 @@ async function darVuelta(atras = !ficha.querySelector('.hoja').classList.contain
   const fin = en(-90 * s, 0, rapido ? 220 : 340, 'cubic-bezier(.15,.7,.3,1)');
   fin.finished.then(() => hoja.getAnimations().forEach(a => a.cancel()), () => {});
 }
+// Los tres botones de atras: solo el dibujo, y al pasar el mouse (o con el primer toque) se estiran y dicen que hacen
+const DIBUJOS = { plata: '<path d="M12 3v18M16.500 7.500c-.6-1.500-2.300-2.300-4.500-2.300-2.600 0-4.500 1.200-4.500 3.200 0 4.600 9.400 2.300 9.400 7 0 2.100-2 3.400-4.900 3.400-2.500 0-4.300-1-4.900-2.700"/>', holo: '<path d="M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z"/>',
+  estrella: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>', reciclar: '<path d="M4.500 13a7.600 7.600 0 0 0 13.600 3.600M19.500 11A7.600 7.600 0 0 0 5.900 7.400M18.500 20.500v-4h-4M5.500 3.500v4h4"/>' };
+let estirado = '';
+const tresBoton = (hace, id, dibujo, texto, mas = '') => `<button class="${dibujo} ${estirado === id + dibujo ? 'estirado' : ''}" data-do="${hace}" data-id="${id}" data-dibujo="${dibujo}" aria-label="${texto}" ${mas}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DIBUJOS[dibujo]}</svg><span>${texto}</span></button>`;
 // Cada carta tiene su contracara: el diseño sale del id, asi le toca al azar pero siempre el mismo
 const TRAMAS = 8;
 function trama(id) { let h = 7; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 0x5bd1e995) >>> 0; return ((h ^ h >>> 13) >>> 0) % TRAMAS; }
 function abrirFicha(id, atras) {
   const p = porId.get(id), c = E.cartas[id], d = E.deseos.includes(id), nueva = !ficha.open, lleno = !d && E.deseos.length >= MAX_DESEOS;
+  if (nueva) estirado = '';
   atras ??= nueva || ficha.querySelector('.hoja').classList.contains('girada');
   const lugar = nueva && deDonde(id), cartel = x => lugar?.querySelector(x)?.textContent || '';
   if (nueva) carteles = { chapa: cartel('.chapa:not(.izq)'), izq: cartel('.chapa.izq') }; // "Nueva", "×3": viajan con la carta
@@ -596,14 +647,14 @@ function abrirFicha(id, atras) {
     <div class="cara atras"><div class="carta lomo r${rango(p)} ${c?.h ? 'holo' : ''}"><div class="datos trama${trama(id)}">
     <p class="copias">${c ? `Tenés <b>${c.n}</b>${c.h ? ` y <b>${c.h}</b> holo` : ''}` : 'Todavía no la tenés'}</p>
     ${c ? subida(p, c) : ''}
-    ${c?.n ? `<button data-do="vender" data-id="${id}">Vender por ${plata(precio(id))}</button>` : ''}
-    ${c?.h ? `<button data-do="vender" data-id="${id}" data-h="1">Vender holo por ${plata(precio(id, true))}</button>` : ''}
-    <button class="claro" data-do="desear" data-id="${id}" ${lleno ? 'disabled' : ''}>${d ? 'Quitar de deseadas' : lleno ? `Ya tenés ${MAX_DESEOS} deseadas` : 'Marcar como deseada'}</button>
+    <div class="tres">${c?.n ? tresBoton('vender', id, 'plata', `Vender ${plata(precio(id))}`) : ''}${c?.h ? tresBoton('vender', id, 'holo', `Holo ${plata(precio(id, true))}`, 'data-h="1"') : ''}
+    ${tresBoton('desear', id, 'estrella', d ? 'Quitar deseo' : lleno ? `Ya tenés ${MAX_DESEOS}` : 'Desear', `${lleno ? 'aria-disabled="true"' : ''} aria-pressed="${d}"`)}
+    ${c?.n && p.r < 3 ? tresBoton('reciclar', id, 'reciclar', 'Reciclar') : ''}</div>
     </div></div></div></div></div>
     <div class="bajo"><button class="claro" data-do="girar" aria-label="Dar vuelta la carta"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></button>
     <button class="claro" data-do="cerrar" aria-label="Cerrar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
   if (!nueva) return darVuelta(atras);
-  cerrando = false;
+  cerrando = false; 
   vaciarLugar(id);
   ficha.tabIndex = -1; ficha.showModal(); ficha.focus(); // sin el foco en la ficha, el celular marca el boton de vender
   if (!quieto.matches) {
@@ -654,6 +705,32 @@ const hacer = {
     if (!quieto.matches) { el.insertAdjacentHTML('beforeend', `<span class="reverso" aria-hidden="true">${reverso()}</span>`); el.classList.add('sale'); setTimeout(() => el.isConnected && explotar(el, Math.max(2, rango(p))), [0, 350, 350, 550, 1150][rango(p)]); }
   },
   async subirTodas() { const { res: n } = await jugar('subirTodas'); F.ord = 'nuevo'; avisar(n === 1 ? 'Subiste una carta de rango.' : `Hiciste ${n} subidas de rango.`); },
+  async reciclar({ id }) {
+    const antes = E.juegos.ganadas; await jugar('reciclar', { id });
+    const f = META_RECICLO - E.reciclo, n = porId.get(id).n;
+    avisar(E.juegos.ganadas > antes ? `Reciclaste ${n} y ganaste una tirada.` : `Reciclaste ${n}. Con ${f} ${f === 1 ? 'punto' : 'puntos'} más ganás una tirada.`);
+    await cerrarFicha();
+  },
+  async girarRueda() {
+    const { res } = await jugar('ruleta', { girar: 1 }), r = main.querySelector('.rueda g');
+    if (r && !quieto.matches) await r.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${360 * 6 - res.r * 45}deg)` }], { duration: 4600, easing: 'cubic-bezier(.12,.72,.08,1)', fill: 'forwards' }).finished;
+    const [t, p] = RUEDA[res.r]; avisar(t ? premio(t, res.dado) : `¡Ganaste ${plata(p)}!`);
+  },
+  async responderTrivia({ r }) {
+    const q = E.juegos.trivia.q, { res } = await jugar('trivia', { r }), t = E.juegos.trivia;
+    vuelta = { q, r, ok: res.ok, bien: res.bien };
+    if (t.fin && t.dado !== undefined) avisar(premio(t.n === 5 ? 2 : 1, t.dado));
+  },
+  seguirTrivia() { vuelta = null; },
+  async probar({ id }) {
+    F.qc = ''; await jugar('diaria', { id }); const x = E.juegos.diaria;
+    if (x.gano) avisar(premio(1, x.dado, 20 * (INTENTOS + 1 - x.v.length)));
+  },
+  async compartirDiaria() {
+    const x = E.juegos.diaria, texto = `Dekki, carta del ${+x.dia.slice(8)}/${+x.dia.slice(5, 7)}: ${x.gano ? x.v.length : 'X'}/${INTENTOS}\n${x.v.map(v => v.ok ? '🟩' : v.s ? '🟨' : v.c ? '🟪' : '⬛').join('')}\n${location.origin}`;
+    if (navigator.share && sinMouse.matches) return void await navigator.share({ text: texto }).catch(() => {});
+    await navigator.clipboard.writeText(texto); avisar('Resultado copiado, listo para pegar.');
+  },
   async desear({ id }) { await jugar('desear', { id }); if (ficha.open) abrirFicha(id); },
   album({ k }) { album = k; mostrar = 60; scrollTo(0, 0); },
   volver() { album = null; mostrar = 60; },
@@ -670,18 +747,18 @@ const hacer = {
   async otra() { quiz = null; await cargarTab(); },
   async jugarA({ k }) { juego = k; vuelta = null; scrollTo(0, 0); pintar(); await cargarTab(); },
   volverJuegos() { juego = vuelta = null; if (quiz?.r) quiz = null; scrollTo(0, 0); },
-  async cobrarReto({ k }) { const { res } = await jugar('reto', { k }); avisar(res ? `¡Los tres retos! Una tirada y ${plata(PREMIO_RETOS)}.` : 'Ganaste una tirada.'); },
+  async cobrarReto({ k }) { const antes = E.juegos.ganadas, { res } = await jugar('reto', { k }); avisar(premio(1, E.juegos.ganadas - antes, res ? PREMIO_RETOS : 0)); },
   async elegirMayor({ id }) {
-    vuelta = (await jugar('mayor', { id })).res; const { n } = E.juegos.mayor;
-    if (vuelta.bien && (n === 5 || n === TOPE_MAYOR)) avisar(`¡${n} aciertos! Ganaste una tirada.`);
+    const antes = E.juegos.ganadas; vuelta = (await jugar('mayor', { id })).res; const { n } = E.juegos.mayor;
+    if (vuelta.bien && (n === 5 || n === TOPE_MAYOR)) avisar(premio(1, E.juegos.ganadas - antes));
   },
   seguirMayor() { vuelta = null; },
   async voltear({ i }) {
-    const { res } = await jugar('memo', { i: +i });
+    const antes = E.juegos.ganadas, { res } = await jugar('memo', { i: +i });
     if (res.par === false) { // se ven un momento y se tapan
       vuelta = { [res.i]: res.id, [res.j]: res.jd }; pintar();
       await new Promise(f => setTimeout(f, 1000)); vuelta = null;
-    } else if (E.juegos.memo.gano) avisar(`¡Memotest completo! Una tirada y ${plata(PREMIO_MEMO)}.`);
+    } else if (E.juegos.memo.gano) avisar(premio(1, E.juegos.ganadas - antes, PREMIO_MEMO));
   },
   async elegirJugador({ n }) { const { res } = await jugar('mirar', { nombre: n }); T.con = res; T.doy = []; T.quiero = []; F.qd = F.qq = ''; },
   otroJugador() { T.con = null; T.doy = []; T.quiero = []; return cargarTab(); },
@@ -718,7 +795,7 @@ const hacer = {
 // Lo que una seccion necesita pedir antes de mostrarse
 async function cargarTab() {
   if (tab === 'tradeo' && !T.con) T.lista = (await jugar('jugadores', { q: F.qj.trim() })).res;
-  if (tab === 'adivina' && ['mayor', 'memo'].includes(juego) && !E.juegos[juego]) await jugar(juego);
+  if (tab === 'adivina' && ['mayor', 'memo', 'trivia', 'diaria'].includes(juego) && !E.juegos[juego]) await jugar(juego);
   if (tab === 'adivina' && juego === 'quien' && !quiz && E.quiz < QUIZ_POR_DIA) {
     const { res } = await jugar('pregunta');
     quiz = { p: porId.get(res.id), ops: res.ops.map(id => porId.get(id)).sort((a, b) => a.n.localeCompare(b.n)), r: null };
@@ -797,6 +874,11 @@ document.addEventListener('click', e => {
   if (e.target.closest('#menu')) return abrirMenu(!abierto);
   if (abierto) { abrirMenu(false); if (!e.target.closest('header [data-tab]')) return; }
   const b = e.target.closest('[data-do],[data-tab]'); if (!b || b.disabled) return;
+  if (b.closest('.tres')) { // sin mouse, el primer toque muestra que hace y el segundo lo hace
+    const clave = b.dataset.id + b.dataset.dibujo;
+    if (sinMouse.matches && estirado !== clave) { estirado = clave; b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('estirado', x === b)); return; }
+    if (b.getAttribute('aria-disabled')) return;
+  }
   if (b.dataset.tab) {
     if (ocupado) return;
     if (b.closest('h1')) ultima = null; // el logo lleva al inicio, con el mazo listo
