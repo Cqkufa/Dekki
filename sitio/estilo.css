@@ -448,3 +448,4 @@ button.enlace{background:none;color:var(--suave);text-decoration:underline;text-
 
 /* Los retratos de Valorant vienen de cuerpo entero: se acercan */
 img[src*="valorant-api"]{transform:scale(1.8);transform-origin:50% 8%}
+img[src*="Closed_flower_under"]{object-position:95% 50%!important}
