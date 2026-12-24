@@ -1025,3 +1025,46 @@ addEventListener('pageshow', e => { if (e.persisted) buscarVersion(); });
 
 empezar();
 }
+
+// ---------- Fondo ----------
+// Trama de rombos que se desliza muy lento; en cada cruce un rombo o una estrella aparece y se va a su propio ritmo
+(() => {
+  const el = document.createElement('canvas'), g = el.getContext('2d'), calma = matchMedia('(prefers-reduced-motion:reduce)'); if (!g) return;
+  el.id = 'trama'; el.setAttribute('aria-hidden', 'true'); document.body.prepend(el);
+  const azar = (a, b, c) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 1274126177); h = Math.imul(h ^ h >>> 13, 1103515245); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  const rombo = r => new Path2D(`M0 ${-r}L${r} 0 0 ${r} ${-r} 0Z`);
+  const estrella4 = r => new Path2D('M' + Array.from({ length: 8 }, (_, i) => { const d = i % 2 ? r * .3 : r, a = i * Math.PI / 4; return `${(d * Math.sin(a)).toFixed(2)} ${(-d * Math.cos(a)).toFixed(2)}`; }).join('L') + 'Z');
+  let W = 0, H = 0, S = 120, linea, lleno, estrella, ultimo = 0;
+  function medidas() {
+    const d = Math.min(devicePixelRatio || 1, 1.5); W = el.clientWidth; H = el.clientHeight; S = W < 700 ? 92 : 120;
+    el.width = Math.round(W * d); el.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0);
+    linea = rombo(S * .485); lleno = rombo(S * .27); estrella = estrella4(S * .155); dibujar(performance.now());
+  }
+  function dibujar(t) {
+    t /= 1000; g.clearRect(0, 0, W, H); g.lineWidth = 1.4;
+    const corre = t * 3.2, x0 = Math.floor(-corre / S) - 1, x1 = Math.ceil((W - corre) / S) + 1, y1 = Math.ceil((H - corre) / S) + 1;
+    for (let j = x0; j <= y1; j++) {
+      const y = j * S + corre + S / 2, baja = 1 - .72 * Math.min(1, Math.max(0, y / H)); // se apaga hacia abajo
+      for (let i = x0; i <= x1; i++) {
+        const x = i * S + corre + S / 2, base = g.getTransform(); g.translate(x, y);
+        g.strokeStyle = '#d9d0ff'; g.globalAlpha = .045 * baja; g.stroke(linea);
+        for (const k of [0, 1]) { // 0: rombo, 1: estrella
+          const dura = 7 + 7 * azar(i, j, 11 + k), u = t / dura + azar(i, j, 21 + k), vuelta = Math.floor(u), p = u - vuelta;
+          if (azar(i * 31 + vuelta, j, 31 + k) > (k ? .42 : .32)) continue; // esta vuelta descansa
+          const luz = Math.sin(Math.PI * p) ** 2;
+          g.fillStyle = k && azar(i, j * 17 + vuelta, 41) < .28 ? '#ffd98a' : '#d9d0ff';
+          g.globalAlpha = luz * baja * (k ? .26 : .075);
+          if (k) { const e = .7 + .3 * luz; g.scale(e, e); }
+          g.fill(k ? estrella : lleno);
+        }
+        g.setTransform(base);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+  (function paso(t) {
+    if (linea && !calma.matches && t - ultimo > 30) { ultimo = t; dibujar(t); }
+    requestAnimationFrame(paso);
+  })(0);
+  new ResizeObserver(medidas).observe(el);
+})();
