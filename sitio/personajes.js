@@ -673,6 +673,7 @@ window.PERSONAJES=[
 {"id":"w47623083","n":"Handsome Jack","s":"Juegos modernos","c":"juego","img":"https://upload.wikimedia.org/wikipedia/en/9/90/Handsome_Jack.png","r":0,"v":22},
 {"id":"w273484","n":"Thom Yorke","s":"Rock moderno y alternativo","c":"musica","img":"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/RadioheadO2241125-12_%2854952217862%29_%28cropped%29.jpg/500px-RadioheadO2241125-12_%2854952217862%29_%28cropped%29.jpg","r":0,"v":23},
 {"id":"w67063906","n":"Groot","s":"Marvel","c":"peli","img":"https://upload.wikimedia.org/wikipedia/en/d/d9/Vin_Diesel_as_Groot.jpeg","r":0,"v":21},
+{"id":"np1","n":"Baby Groot","s":"Marvel","c":"peli","img":"https://static.tvmaze.com/uploads/images/original_untouched/471/1179713.jpg","r":4,"v":2480},
 {"id":"w149809","n":"Serj Tankian","s":"Rock moderno y alternativo","c":"musica","img":"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Serj_Tankian_performing_2026.png/500px-Serj_Tankian_performing_2026.png","r":0,"v":22},
 {"id":"w1616542","n":"Ratchet","s":"Juegos modernos","c":"juego","img":"https://upload.wikimedia.org/wikipedia/en/c/c0/Ratchet_%26_Clank_%282021%29.png","r":0,"v":21},
 {"id":"w326643","n":"Tom Cat","s":"Cartoons","c":"serie","img":"https://upload.wikimedia.org/wikipedia/en/f/f6/Tom_Tom_and_Jerry.png","r":0,"v":22},
