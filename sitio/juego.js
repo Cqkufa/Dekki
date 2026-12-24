@@ -487,32 +487,59 @@ async function romper(s) {
   await Promise.all(todas.map(a => a.finished.catch(() => 0)));
   o.remove(); abriendo = false;
 }
-// La luz y la inclinacion siguen al puntero
-let viva = null;
-const soltar = () => { if (viva) { viva.classList.remove('viva'); viva.style.removeProperty('--mx'); viva.style.removeProperty('--my'); viva = null; } };
+// La luz y la inclinacion siguen al puntero. Todo se mueve en balanceo(): nada cambia de golpe.
+// --al va de 0 (quieta) a 1 (inclinada); mx y my son la posicion de la luz.
+const MOVIBLES = '.carta:not(.falta,.lomo),.sobre,.dorso:not(:disabled)', enMovimiento = new Map();
+let viva = null, lugar = null, puntero = null;
+function medir(c) { // el lugar que ocupa quieta: inclinada, las esquinas se corren y el mouse queda afuera
+  const { transform, transition } = c.style;
+  c.style.transition = 'none'; c.style.transform = 'none';
+  const b = c.getBoundingClientRect();
+  c.style.transform = transform; c.style.transition = transition;
+  return b;
+}
+const dentro = (b, x, y, m = 0) => x >= b.left - m && x <= b.right + m && y >= b.top - m && y <= b.bottom + m;
+const soltar = () => { viva = lugar = puntero = null; };
 document.addEventListener('pointermove', e => {
-  const c = quieto.matches ? null : e.target.closest?.('.carta:not(.falta,.lomo),.sobre,.dorso:not(:disabled)');
-  if (c !== viva) soltar();
-  if (!c) return;
-  // offsetWidth no cambia con la inclinacion, asi la carta no tiembla en los bordes
-  const b = c.getBoundingClientRect(), k = v => Math.min(1, Math.max(0, v)).toFixed(3);
-  viva = c; c.classList.add('viva');
-  c.style.setProperty('--mx', k((e.clientX - (b.left + b.width / 2)) / c.offsetWidth + .5));
-  c.style.setProperty('--my', k((e.clientY - (b.top + b.height / 2)) / c.offsetHeight + .5));
+  if (quieto.matches || moviendo) return soltar();
+  const x = e.clientX, y = e.clientY, c = e.target.closest?.(MOVIBLES) || e.target.closest?.('.cara.frente')?.querySelector(MOVIBLES) || null;
+  if (viva && !viva.isConnected) soltar();
+  if (viva) lugar ||= medir(viva);
+  // sigue siendo la misma mientras el puntero este en su lugar, o apenas afuera si no hay otra abajo
+  if (!viva || !dentro(lugar, x, y, c && c !== viva ? 0 : 10)) { soltar(); if (c) { viva = c; lugar = medir(c); } }
+  if (viva) puntero = [x, y];
 });
-document.addEventListener('pointerleave', soltar);
+addEventListener('scroll', () => { lugar = null; }, { capture: true, passive: true });
+addEventListener('resize', () => { lugar = null; });
+document.documentElement.addEventListener('pointerleave', soltar);
 document.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') soltar(); });
 document.addEventListener('pointercancel', soltar);
 // Sin puntero encima, la carta grande se balancea sola (en el celular tambien se ve el brillo)
+let cuadro = 0;
 function balanceo(t) {
-  const c = quieto.matches || moviendo ? null : ficha.open ? ficha.querySelector('.carta:not(.falta)') : main.querySelector('.centro .carta,.dorso:not(:disabled)');
-  if (c && c !== viva) {
-    c.classList.add('viva');
-    // se acerca de a poco a donde tendria que estar: asi no salta al retomar
-    for (const [k, meta, inicio] of [['--mx', .5 + Math.sin(t / 1300) * .42, .5], ['--my', .5 + Math.cos(t / 1700) * .32, .5]]) {
-      const ahora = parseFloat(c.style.getPropertyValue(k)) || inicio;
-      c.style.setProperty(k, (ahora + (meta - ahora) * .06).toFixed(4));
+  const dt = Math.min(34, t - cuadro); cuadro = t;
+  const grande = quieto.matches || moviendo ? null : ficha.open ? ficha.querySelector('.carta:not(.falta)') : main.querySelector('.centro .carta,.dorso:not(:disabled)');
+  for (const c of [viva, grande]) if (c && !enMovimiento.has(c)) {
+    const e = getComputedStyle(c), mx = parseFloat(e.getPropertyValue('--mx')) || .3, my = parseFloat(e.getPropertyValue('--my')) || .2;
+    enMovimiento.set(c, { mx, my, al: 0, base: [mx, my] });
+  }
+  for (const [c, m] of enMovimiento) {
+    if (!c.isConnected) { enMovimiento.delete(c); continue; }
+    if (moviendo && ficha.contains(c)) { m.al = 0; continue; } // se esta agrandando o achicando
+    let meta, al = 1, lento = 260;
+    if (c === viva && puntero) {
+      const b = lugar ||= medir(c), k = v => Math.min(1, Math.max(0, v));
+      meta = [k((puntero[0] - b.left) / b.width), k((puntero[1] - b.top) / b.height)]; lento = 100;
+    } else if (c === grande) meta = [.5 + Math.sin(t / 1300) * .42, .5 + Math.cos(t / 1700) * .32];
+    else { meta = m.base; al = 0; lento = 110; }
+    const f = 1 - Math.exp(-dt / lento);
+    m.mx += (meta[0] - m.mx) * f; m.my += (meta[1] - m.my) * f; m.al += (al - m.al) * f;
+    if (!al && m.al < .004) {
+      c.classList.remove('viva'); for (const k of ['--mx', '--my', '--al']) c.style.removeProperty(k);
+      enMovimiento.delete(c); continue;
     }
+    c.classList.add('viva');
+    c.style.setProperty('--mx', m.mx.toFixed(4)); c.style.setProperty('--my', m.my.toFixed(4)); c.style.setProperty('--al', m.al.toFixed(4));
   }
   requestAnimationFrame(balanceo);
 }
