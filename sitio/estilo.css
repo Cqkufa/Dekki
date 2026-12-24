@@ -624,3 +624,10 @@ button.opcion{flex:none;display:flex;align-items:center;gap:8px;min-height:42px;
 .datos .tres button{background:#0b061fa8}.datos>button.claro{background:#0b061fa8}
 .lomo.r3 .datos{background:radial-gradient(circle at calc(var(--mx)*100%) calc(var(--my)*100%),#ffe9a34d,#0000 60%),radial-gradient(circle at 50% 24%,#ffb01f59,#0000 66%),linear-gradient(#8a4d00 0 0),linear-gradient(#ffa51fe6 0 0),var(--trama) center,var(--panel);background-blend-mode:normal,normal,screen,color,normal,normal}
 .lomo.r3 .copias b{color:#fff}
+
+/* Dorso: quien es, en una frase */
+.quien{flex:none;margin:auto 0 0;padding:0 4px;text-align:center;font-size:17.5px;font-weight:600;line-height:1.35;text-wrap:balance}
+.quien+.copias{margin:0 0 auto}
+@media(max-width:999px){.quien{font-size:15.5px;line-height:1.3;padding:0}}
+@media(max-height:560px){.quien{font-size:13px;line-height:1.25}}
+@media(max-width:379px) and (min-height:561px){.quien{font-size:14.5px}}

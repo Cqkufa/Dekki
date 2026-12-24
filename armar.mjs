@@ -9,7 +9,7 @@ const cambiar = (archivo, a, b) => {
   writeFileSync(archivo, t.split(a).join(b));
 };
 cambiar('dist/juego.js', "'__VERSION__'", `'${v}'`);
-for (const f of ['estilo.css', 'juego.js']) cambiar('dist/index.html', `"${f}"`, `"${f}?v=${v}"`);
+for (const f of ['estilo.css', 'quien.js', 'juego.js']) cambiar('dist/index.html', `"${f}"`, `"${f}?v=${v}"`);
 // Fotos propias: un archivo en sitio/fotos con el nombre de la carta ("Lionel Messi.jpg") reemplaza su imagen
 if (existsSync('dist/fotos')) {
   const llave = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
