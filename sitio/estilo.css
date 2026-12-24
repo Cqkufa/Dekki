@@ -631,3 +631,15 @@ button.opcion{flex:none;display:flex;align-items:center;gap:8px;min-height:42px;
 @media(max-width:999px){.quien{font-size:15.5px;line-height:1.3;padding:0}}
 @media(max-height:560px){.quien{font-size:13px;line-height:1.25}}
 @media(max-width:379px) and (min-height:561px){.quien{font-size:14.5px}}
+
+/* App: instalar y avisos */
+nav #instalar{color:var(--oro)}
+@media(min-width:821px){nav #instalar{display:none}}
+nav [hidden]{display:none!important}
+.pasos{display:grid;gap:12px;margin:0 0 12px;padding:0 0 0 24px;font-size:17px;line-height:1.4}.pasos svg{vertical-align:-5px;margin:0 2px}
+button.llave{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;max-width:560px;height:auto;margin:18px 0;padding:16px 18px;border-radius:20px;background:#ffffff14;color:var(--tinta);text-align:left;font-weight:500;font-size:15.5px;line-height:1.35;white-space:normal}
+.llave b{display:block;font-size:18px;margin-bottom:2px}
+.llave i{flex:none;position:relative;width:54px;height:32px;border-radius:16px;background:#ffffff33;transition:background-color .28s}
+.llave i::after{content:'';position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+.llave[aria-checked=true] i{background:#2fbf74}.llave[aria-checked=true] i::after{transform:translateX(22px)}
+.izq .acciones [data-do=avisos]{flex:1 0 100%}

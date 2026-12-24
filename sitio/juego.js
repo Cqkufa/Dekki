@@ -98,6 +98,7 @@ const NUEVA = { nombre: '', plata: 0, dia: '', gratis: 0, extra: 0, racha: 0, si
 let E = structuredClone(NUEVA), tradeos = [], deshacer = false;
 
 // ---------- Servidor: decide todas las jugadas y guarda la partida ----------
+const VERSION = '__VERSION__'; // la pone armar.mjs en cada publicacion
 const API = 'https://anhrwcsjinamgbtpfjch.supabase.co', LLAVE = 'sb_publishable_oONkh2g-sHsR2oK2JJnMSA_Dxg3Hepb', CLAVE = 'figus-sesion';
 let sesion = leerSesion(), sinRed = false;
 function leerSesion() { try { return JSON.parse(localStorage.getItem(CLAVE)); } catch { return null; } }
@@ -259,7 +260,7 @@ tirar() {
   const n = E.gratis + E.extra, p = ultima && porId.get(ultima.id), hoy = enMano(E.hoy).slice(0, 20);
   const izq = `<div class="izq"><p class="cuenta">${n}</p><h2>${n === 1 ? 'tirada te queda' : 'tiradas te quedan'}</h2>
     ${E.vuelve ? `<p class="nota">Se renuevan en <b id="vuelve">${cuantoFalta()}</b></p>` : ''}
-    <div class="acciones">${!n ? '<button class="rojo" data-tab="adivina">Ganar tiradas</button><button class="claro" data-tab="tienda">Comprar</button>' : `<button class="rojo" data-do="tirar">Tirar una</button>
+    <div class="acciones">${!n ? '<button class="rojo" data-tab="adivina">Ganar tiradas</button><button class="claro" data-tab="tienda">Comprar</button>' + (puedeAvisar() ? '<button class="claro" data-do="avisos">Avisame cuando vuelvan</button>' : '') : `<button class="rojo" data-do="tirar">Tirar una</button>
     <button class="claro" data-do="tirarTodas" ${n > 1 ? '' : 'disabled'}>${Math.min(n, 10) > 1 ? Math.min(n, 10) : 'Varias'} juntas</button>`}</div>
     <div class="medidor">Legendaria asegurada en ${GARANTIA - E.sin}<div><i style="width:${E.sin / GARANTIA * 100}%"></i></div></div></div>`;
   if (lote) return `<div class="barra"><h2>${loteDe ? `Sobre ${esc(loteDe.n)}` : `Salieron ${lote.length}`}</h2></div>
@@ -322,7 +323,8 @@ tienda() {
   <p>Además, ${PROB_HOLO * 100}% de las cartas salen holo y valen ×${X_HOLO}. Con repetidas subís una carta de rango: ${SUBIR.slice(0, 4).join(', ')} según el paso. Por categoría: ${Object.entries(PESO).map(([c, x]) => `${CATS[c]} ${(x * 100).toLocaleString('es-AR')}%`).join(', ')}.</p></section>
   <section class="panel"><h3>Tu cuenta: ${esc(E.nombre)}</h3><p>Tu partida se guarda sola: entrá desde cualquier compu o celular con tu usuario.</p>
   <form id="canje" class="pegar"><input name="codigo" type="text" autocomplete="off" spellcheck="false" placeholder="¿Tenés un código de regalo?" aria-label="Código de regalo" required><button>Canjear</button></form>
-  <div class="acciones"><button class="claro" data-do="pedirCodigo">Código de recuperación</button><button class="claro" data-do="salir">Cerrar sesión</button></div></section>
+  ${avisosSirven() ? `<button class="llave" role="switch" data-do="avisos" aria-checked="${avisosPuestos}"><span><b>Avisos</b>Cuando vuelven las tiradas y cuando te ofrecen un tradeo.</span><i></i></button>` : ''}
+  <div class="acciones">${puedeInstalar() ? '<button class="claro" data-do="instalar">Instalar Dekki</button>' : ''}<button class="claro" data-do="pedirCodigo">Código de recuperación</button><button class="claro" data-do="salir">Cerrar sesión</button></div></section>
   <p class="nota" style="margin-top:24px">Datos e imágenes: AniList, TVmaze (CC BY-SA), Wikipedia y Riot Games. Los personajes son de sus dueños; esto es un juego de fans.</p>`;
 },
 tradeo() {
@@ -762,7 +764,56 @@ async function despedir(accion, d) {
   catch (e) { sale?.cancel(); throw e; }
   finally { ficha.classList.remove('yendose'); if (sale) cerrando = moviendo = false; suave = true; }
 }
+// ---------- App: instalar y avisos ----------
+const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+const instalada = () => matchMedia('(display-mode:standalone)').matches || navigator.standalone === true;
+let ofertaApp = null, claveAvisos = '', avisosPuestos = false;
+const puedeInstalar = () => !instalada() && (!!ofertaApp || esIOS);
+const conAvisos = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const avisosSirven = () => !!claveAvisos && (conAvisos ? Notification.permission !== 'denied' : esIOS && !instalada());
+const puedeAvisar = () => avisosSirven() && !avisosPuestos;
+const verInstalar = () => { $('#instalar').hidden = !puedeInstalar(); };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ofertaApp = e; verInstalar(); });
+addEventListener('appinstalled', () => { ofertaApp = null; verInstalar(); avisar('Dekki ya está en tu pantalla de inicio.'); });
+function comoInstalar(por) {
+  cartel.innerHTML = `<h2>Dekki en tu iPhone</h2><p>${por}</p><ol class="pasos"><li>Tocá <b>Compartir</b> <svg width="20" height="24" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15V2M6 6l4-4 4 4M6 10H3v12h14V10h-3"/></svg> en el navegador.</li><li>Elegí <b>Agregar a inicio</b>.</li><li>Abrí Dekki desde el ícono nuevo.</li></ol><button class="rojo" data-do="cerrarCodigo">Entendido</button>`;
+  if (!cartel.open) cartel.showModal();
+}
+async function funcionAvisos(d) { if (sesion.t < Date.now() + 60000) await renovar(); return pedir('/functions/v1/avisos', d, sesion.a); }
+const suscripcion = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
+async function verAvisos() { // al entrar: ¿se puede? ¿ya estan puestos en este dispositivo?
+  try {
+    if (!conAvisos && !esIOS) return;
+    claveAvisos = (await pedir('/functions/v1/avisos', { accion: 'clave' })).clave || '';
+    const s = conAvisos && Notification.permission === 'granted' && await suscripcion();
+    if (s && localStorage.getItem('figus-avisos') === E.nombre) { await funcionAvisos({ accion: 'anotar', sub: s.toJSON() }); avisosPuestos = true; }
+    if (!ocupado && !lote && !ficha.open) { suave = true; pintar(); }
+  } catch (e) { console.error(e); }
+}
+async function sacarAvisos() {
+  const s = await suscripcion(); if (s) { await funcionAvisos({ accion: 'borrar', endpoint: s.endpoint }).catch(console.error); await s.unsubscribe(); }
+  try { localStorage.removeItem('figus-avisos'); } catch {} avisosPuestos = false;
+}
+if ('serviceWorker' in navigator && !VERSION.startsWith('__')) {
+  navigator.serviceWorker.register('sw.js').catch(console.error);
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.ir && E.nombre && !ocupado && !lote && !juego) { if (ficha.open) ficha.close(); $(`nav [data-tab="${e.data.ir}"]`)?.click(); } });
+}
 const hacer = {
+  async instalar() {
+    if (ofertaApp) { const o = ofertaApp; ofertaApp = null; verInstalar(); o.prompt(); await o.userChoice.catch(() => {}); } // el navegador deja usarla una sola vez
+    else if (esIOS) comoInstalar('Se abre a pantalla completa, como cualquier app.');
+  },
+  async avisos() {
+    suave = true;
+    if (!conAvisos) return void comoInstalar('En iPhone, los avisos funcionan con Dekki en la pantalla de inicio.');
+    if (avisosPuestos) { await sacarAvisos(); return void avisar('Listo, no te aviso más en este dispositivo.'); }
+    if (await Notification.requestPermission() !== 'granted') return void avisar('Para avisarte necesito que permitas las notificaciones.');
+    const b = atob(claveAvisos.replace(/-/g, '+').replace(/_/g, '/')), r = await navigator.serviceWorker.ready;
+    const s = await r.pushManager.getSubscription() || await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(b, x => x.charCodeAt(0)) }).catch(() => { throw new Error('Este navegador no permite avisos.'); });
+    await funcionAvisos({ accion: 'anotar', sub: s.toJSON() });
+    try { localStorage.setItem('figus-avisos', E.nombre); } catch {} avisosPuestos = true;
+    avisar('Listo, te aviso cuando vuelvan las tiradas.');
+  },
   async tirar() { const { res } = await jugar('tirar', { n: 1 }); ultima = res[0]; lote = loteDe = null; anim = true; scrollTo({ top: 0, behavior: 'smooth' }); },
   async tirarTodas() { const { res } = await jugar('tirar', { n: 10 }); lote = res; loteDe = null; ultima = null; anim = true; scrollTo(0, 0); },
   cerrarLote() { if (loteDe) tab = 'tienda'; lote = loteDe = null; scrollTo(0, 0); },
@@ -847,7 +898,7 @@ const hacer = {
   },
   async elegirJugador({ n }) { const { res } = await jugar('mirar', { nombre: n }); T.con = res; T.doy = []; T.quiero = []; F.qd = F.qq = ''; },
   otroJugador() { T.con = null; T.doy = []; T.quiero = []; return cargarTab(); },
-  salir() { salir(); return false; },
+  async salir() { if (avisosPuestos) await sacarAvisos().catch(console.error); salir(); return false; },
   cambiarModo() { alta = !alta; },
   olvide() { olvido = !olvido; alta = false; scrollTo(0, 0); },
   async pedirCodigo() { mostrarCodigo((await recuperar('codigo')).codigo); return false; },
@@ -932,7 +983,7 @@ async function hacerlo(f) {
 async function empezar() {
   sinRed = false; pintar(); if (!sesion) return;
   try { await jugar('estado'); } catch (e) { sinRed = !!sesion; fallo(e); }
-  pintar(); ofrecerCodigo();
+  pintar(); ofrecerCodigo(); if (E.nombre) verAvisos();
 }
 // Cada tanto pregunta si llegaron ofertas o respuestas; en Tradeo, mas seguido
 let ultimoPulso = 0;
@@ -957,7 +1008,7 @@ document.addEventListener('click', e => {
   }
   const abierto = $('header').classList.contains('abierto');
   if (e.target.closest('#menu')) return abrirMenu(!abierto);
-  if (abierto) { abrirMenu(false); if (!e.target.closest('header [data-tab]')) return; }
+  if (abierto) { abrirMenu(false); if (!e.target.closest('header [data-tab],#instalar')) return; }
   const b = e.target.closest('[data-do],[data-tab]'); if (!b || b.disabled) return;
   if (b.closest('.tres')) { // sin mouse, el primer toque muestra que hace y el segundo lo hace
     const clave = b.dataset.id + b.dataset.dibujo;
@@ -1006,7 +1057,6 @@ addEventListener('storage', e => { if (e.key === CLAVE && !leerSesion() !== !ses
 
 
 // ---------- Actualizacion automatica: armar.mjs pone la version en cada publicacion ----------
-const VERSION = '__VERSION__';
 let hayNueva = '';
 // Nunca en medio de algo: una jugada, un sobre, un juego, un trato a medio armar o alguien escribiendo
 const libre = () => !ocupado && !abriendo && !lote && !juego && !ficha.open && !cartel.open && !T.con && !$('header').classList.contains('abierto')
@@ -1025,7 +1075,10 @@ setInterval(buscarVersion, 30000);
 document.addEventListener('visibilitychange', buscarVersion);
 addEventListener('pageshow', e => { if (e.persisted) buscarVersion(); });
 
-empezar();
+const ir = new URLSearchParams(location.search).get('ir'); // se abrio desde un aviso o un acceso directo
+if (ir) { history.replaceState(null, '', location.pathname); if (sesion && $(`nav [data-tab="${CSS.escape(ir)}"]`)) tab = ir; }
+verInstalar();
+empezar().then(() => ir && E.nombre && ['tradeo', 'adivina'].includes(tab) && cargarTab().then(() => { suave = true; pintar(); }, fallo));
 }
 
 // ---------- Fondo ----------
