@@ -1,6 +1,6 @@
-// Arma la carpeta dist/ que publica Netlify: copia sitio/ y le pone la version a cada publicacion.
+// Arma la carpeta dist/ que se publica: copia sitio/ y le pone la version a cada publicacion.
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-const v = (process.env.COMMIT_REF || String(Date.now())).slice(0, 12);
+const v = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.COMMIT_REF || String(Date.now())).slice(0, 12);
 rmSync('dist', { recursive: true, force: true });
 cpSync('sitio', 'dist', { recursive: true });
 const cambiar = (archivo, a, b) => {
