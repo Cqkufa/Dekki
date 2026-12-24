@@ -1,0 +1,686 @@
+{
+// ---------- Ajustes del juego. Ojo: manda el servidor (servidor/juego.sql); si cambias un numero aca, cambialo tambien alla ----------
+const TIRADAS_POR_DIA = 7;
+const RAREZAS = ['Común', 'Rara', 'Épica', 'Legendaria', 'Mítica'];
+const PROB = [.60, .25, .105, .04, .005];
+const GARANTIA = 50;        // tiradas sin legendaria hasta que sale una asegurada
+const PROB_HOLO = .02, X_HOLO = 5;
+const PROB_DESEO = .25;     // chance de que salga un deseado cuando toca su rareza
+const MAX_DESEOS = 5;
+// Subir de rango: repetidas que gasta cada subida. Una mitica puede subir una vez mas, a Mitica ★.
+const SUBIR = [2, 3, 4, 5, 6];
+// Una carta subida vale lo que pusiste en ella mas 5%. Si lo subis mucho, conviene comprar sobres y revender.
+const MULTI = SUBIR.reduce((a, n) => [...a, a.at(-1) + n], [1]).map((n, i) => i ? n * 1.05 : 1);
+const PREMIO_QUIZ = 40, QUIZ_POR_DIA = 5;
+const PREMIO_MAYOR = 15, TOPE_MAYOR = 10, TURNOS_MEMO = 16, PREMIO_MEMO = 60, PREMIO_RETOS = 100;
+const RETOS = { tirar: n => `Tirá ${n} cartas`, quiz: n => `Acertá ${n} en ¿Quién es?`, vender: n => `Vendé ${n} cartas`, mayor: n => `Acertá ${n} en ¿Cuál vale más?`, nuevas: n => `Conseguí ${n} cartas nuevas`, memo: () => 'Ganá el memotest', epica: () => 'Sacá una épica o mejor' };
+const PRECIO = { una: 120, diez: 1100 };
+const MARGEN = 1.25, REBAJA = .15; // los sobres cuestan un 25% mas de lo que rinden en promedio; oferta del dia: -15%
+// Sobres. s: albumes que incluye, c: categoria entera, tapa: personaje de la portada, a y b: colores
+const SOBRES = [
+  { k: 'epico', n: 'Épico', d: 'Una épica o mejor', g: 'top', minimo: 2, tapa: 'Killua Zoldyck', a: '#5a1fa8', b: '#c78bff' },
+  { k: 'legendario', n: 'Legendario', d: 'Una legendaria o mejor', g: 'top', minimo: 3, tapa: 'Zoro Roronoa', a: '#8f4300', b: '#ffd257', foil: 1 },
+  { k: 'holo', n: 'Holográfico', d: 'Una holo segura', g: 'top', holo: 1, cant: 3, tapa: 'Satoru Gojou', a: '#1450b8', b: '#ff8fd0', foil: 1 },
+  { k: 'c-anime', n: 'Anime', c: 'anime', g: 'cat', tapa: 'Levi', a: '#a3122b', b: '#ff9c6b' },
+  { k: 'c-juego', n: 'Videojuegos', c: 'juego', g: 'cat', tapa: 'Kratos', a: '#0f4f9e', b: '#59d0ff' },
+  { k: 'c-peli', n: 'Películas', c: 'peli', g: 'cat', tapa: 'Darth Vader', a: '#2b2b38', b: '#d2d6e4' },
+  { k: 'c-serie', n: 'Series', c: 'serie', g: 'cat', tapa: 'Walter White', a: '#0d6b52', b: '#d6e96b' },
+  { k: 'c-musica', n: 'Música', c: 'musica', g: 'cat', tapa: 'Freddie Mercury', a: '#a8136f', b: '#ffb25c' },
+  ...[
+    ['One Piece', 'anime', ['ONE PIECE'], '#b3201b', '#ffd35c'], ['Naruto', 'anime', ['Naruto'], '#c24a00', '#ffc04d'], ['Jujutsu Kaisen', 'anime', ['JUJUTSU KAISEN'], '#2b2f8f', '#7fd8ff'],
+    ['Demon Slayer', 'anime', ['Demon Slayer: Kimetsu no Yaiba'], '#0b6a5e', '#8df0c8'], ['Dragon Ball', 'anime', ['Dragon Ball'], '#cf5200', '#ffd83d'], ['Attack on Titan', 'anime', ['Attack on Titan'], '#5a3a22', '#e6c08a'],
+    ['Bleach', 'anime', ['Bleach'], '#15151d', '#ff8a3d'], ['My Hero Academia', 'anime', ['My Hero Academia'], '#0f5fb0', '#ff6b57'], ['JoJo', 'anime', ["JoJo's Bizarre Adventure"], '#7a1fa0', '#ffd447'], ['Chainsaw Man', 'anime', ['Chainsaw Man'], '#a31515', '#ff9a4d'], ['Hunter x Hunter', 'anime', ['Hunter x Hunter'], '#1d6e3a', '#d9f06b'],
+    ['Pokémon', 'juego', ['Pokémon'], '#d3272b', '#ffde3b'], ['Nintendo', 'juego', ['Super Mario', 'The Legend of Zelda', 'Kirby y Star Fox', 'Animal Crossing'], '#c5141f', '#ff9d8a'], ['Peleas', 'juego', ['Street Fighter', 'Mortal Kombat', 'Tekken', 'Dead or Alive', 'Guilty Gear', 'Darkstalkers', 'Soulcalibur'], '#9c2a00', '#ffc23d'], ['Final Fantasy', 'juego', ['Final Fantasy'], '#123c8c', '#a9e3ff'], ['Overwatch', 'juego', ['Overwatch'], '#c25a00', '#cfe4ff'], ['Survival horror', 'juego', ['Resident Evil', 'The Last of Us', 'Dead Space'], '#2f3b2a', '#c5d48a'],
+    ['Star Wars', 'peli', ['Star Wars'], '#0c1c3a', '#ffe14d'], ['Marvel', 'peli', ['Marvel'], '#b0121b', '#ff9d7a'], ['DC', 'peli', ['DC'], '#0c3b86', '#8dbdff'], ['Terror', 'peli', ['Terror'], '#3d0710', '#ff5a3d'], ['Disney y Pixar', 'peli', ['Disney', 'Pixar y Toy Story'], '#1b56c4', '#ffb3e1'], ['Harry Potter', 'peli', ['Harry Potter'], '#5c1020', '#f0c35a'],
+    ['Cartoons', 'serie', ['Cartoons', 'Los Simpson', 'South Park', 'Family Guy', 'Rick and Morty', 'Futurama', 'Avatar: The Last Airbender', 'Bob Esponja', 'Adventure Time', 'Looney Tunes', 'Dibujos clásicos'], '#0e82b8', '#ffe24d', 'Bart Simpson'], ['Breaking Bad', 'serie', ['Breaking Bad'], '#22562a', '#e6e85c', 'Jesse Pinkman'], ['Game of Thrones', 'serie', ['Game of Thrones'], '#29343f', '#a9d3e6'], ['Stranger Things', 'serie', ['Stranger Things'], '#7a0c18', '#ff6a5c', 'Eleven'], ['Comedias', 'serie', ['Friends', 'The Office', 'The Big Bang Theory', 'Brooklyn Nine-Nine', 'How I Met Your Mother', 'Seinfeld', 'Modern Family', 'Community', 'Parks and Recreation', 'Two and a Half Men'], '#a84a00', '#ffe08a', 'Michael Scott'],
+    ['Música argentina', 'musica', ['Música argentina'], '#1f77b8', '#dff3ff', 'Charly García'], ['Rock', 'musica', ['Leyendas del rock', 'Rock moderno y alternativo'], '#1d1520', '#ff5a4d', 'Kurt Cobain'], ['Pop', 'musica', ['Pop'], '#c0277f', '#ffc6ea', 'Michael Jackson'], ['Rap', 'musica', ['Rap y hip hop'], '#4a2e00', '#ffd257', 'Eminem'], ['K-pop', 'musica', ['K-pop y J-pop'], '#6b3fd1', '#ffb6e6', 'Jungkook'], ['Latinos y urbano', 'musica', ['Latinos y urbano'], '#b5331b', '#ffd447', 'Bad Bunny'], ['Bandas', 'musica', ['Bandas'], '#12544a', '#ffcf7a', 'Queen'],
+  ].map(([n, g, s, a, b, tapa]) => ({ k: 't-' + n, n, g, s, a, b, tapa })),
+];
+const CATS = { anime: 'Anime', juego: 'Videojuegos', peli: 'Películas', serie: 'Series y cartoons', musica: 'Música' };
+const PESO = { anime: .5, juego: .125, peli: .125, serie: .125, musica: .125 }; // que tan seguido sale cada categoria
+
+const P = window.PERSONAJES, porId = new Map(P.map(p => [p.id, p]));
+const $ = s => document.querySelector(s), main = $('#main'), ficha = $('#ficha');
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const plata = n => '$' + Math.round(n).toLocaleString('es-AR');
+const sinTilde = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const uno = a => a[Math.floor(Math.random() * a.length)];
+
+// Albumes: las series y los anime necesitan 20 personajes, el resto 3; los demas van a "Sueltos"
+const ALBUM_MIN = { anime: 20, serie: 20, juego: 3, peli: 3, musica: 3 };
+const cuenta = {};
+for (const p of P) cuenta[p.c + p.s] = (cuenta[p.c + p.s] || 0) + 1;
+const albumes = new Map();
+for (const p of P) {
+  p.a = cuenta[p.c + p.s] >= ALBUM_MIN[p.c] ? p.s : 'Sueltos de ' + CATS[p.c].toLowerCase();
+  const k = p.c + '|' + p.a;
+  if (!albumes.has(k)) albumes.set(k, { k, c: p.c, n: p.a, ps: [] });
+  albumes.get(k).ps.push(p);
+}
+for (const a of albumes.values()) {
+  a.ps.sort((x, y) => y.v - x.v);
+  a.premio = Math.round(a.ps.reduce((s, p) => s + p.v, 0) * .5 / 50) * 50 + 100;
+}
+
+// Sobres: pozo de cartas, portada y precio segun lo que rinden en promedio
+const X_PROMEDIO = 1.13; // holos y legendaria asegurada
+function rinde(pozo, minimo = 0) {
+  let v = 0, t = 0;
+  PROB.forEach((q, i) => { const g = pozo.filter(p => p.r === i); if (i >= minimo && g.length) { t += q; v += q * g.reduce((a, p) => a + p.v, 0) / g.length; } });
+  return t ? v / t : 0;
+}
+for (const s of SOBRES) {
+  s.pozo = s.c ? P.filter(p => p.c === s.c) : s.s ? P.filter(p => s.s.includes(p.s)) : P;
+  s.cant ||= 5;
+  s.portada = s.pozo.find(p => p.n === s.tapa) || [...s.pozo].sort((x, y) => y.v - x.v)[0];
+  const media = rinde(s.pozo);
+  s.vale = (s.cant - 1) * media * X_PROMEDIO + (s.holo ? media * X_HOLO : rinde(s.pozo, s.minimo) * X_PROMEDIO);
+  s.precio = Math.ceil(s.vale * MARGEN / 50) * 50;
+}
+const VENTA = SOBRES.filter(s => s.pozo.length >= 6), sobrePorK = new Map(VENTA.map(s => [s.k, s]));
+function oferta() { // cambia todos los dias, igual para todos
+  const t = VENTA.filter(s => s.s); let h = 7;
+  for (const c of E.dia) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return t[h % t.length];
+}
+const compra = (x, t) => E.plata >= x ? t : 'Te faltan ' + plata(x - E.plata); // texto del boton de comprar
+const cuesta = s => s === oferta() ? Math.ceil(s.precio * (1 - REBAJA) / 10) * 10 : s.precio;
+
+// ---------- Partida ----------
+const NUEVA = { nombre: '', plata: 0, dia: '', gratis: 0, extra: 0, racha: 0, sin: 0, total: 0, cartas: {}, deseos: [], premios: [], hoy: [], quiz: 0, hecho: {}, cobrados: [], retos: [], juegos: {} };
+let E = structuredClone(NUEVA), tradeos = [], deshacer = false;
+
+// ---------- Servidor: decide todas las jugadas y guarda la partida ----------
+const API = 'https://anhrwcsjinamgbtpfjch.supabase.co', LLAVE = 'sb_publishable_oONkh2g-sHsR2oK2JJnMSA_Dxg3Hepb', CLAVE = 'figus-sesion';
+let sesion = leerSesion(), sinRed = false;
+function leerSesion() { try { return JSON.parse(localStorage.getItem(CLAVE)); } catch { return null; } }
+function guardarSesion(x) {
+  sesion = x && { a: x.access_token, r: x.refresh_token, t: Date.now() + x.expires_in * 1000 };
+  try { sesion ? localStorage.setItem(CLAVE, JSON.stringify(sesion)) : localStorage.removeItem(CLAVE); } catch {}
+}
+async function pedir(ruta, cuerpo, token) {
+  let resp;
+  try {
+    resp = await fetch(API + ruta, { method: 'POST', signal: AbortSignal.timeout(20000), headers: { apikey: LLAVE, 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: JSON.stringify(cuerpo) });
+  } catch { throw Object.assign(new Error('No hay conexión con el servidor. Probá de nuevo.'), { red: true }); }
+  const o = await resp.json().catch(() => null);
+  if (!resp.ok) throw Object.assign(new Error(o?.code === 'P0001' ? o.message : o?.error && ruta.startsWith('/functions') ? o.error : 'Algo falló en el servidor. Probá de nuevo.'), { status: resp.status, codigo: o?.error_code || o?.code });
+  return o;
+}
+async function entrar(nombre, clave) {
+  try { guardarSesion(await pedir('/auth/v1/token?grant_type=password', { email: nombre.toLowerCase() + '@jugadores.figus.invalid', password: clave })); }
+  catch (e) { throw e.codigo === 'invalid_credentials' ? new Error('Usuario o contraseña incorrectos.') : e.status === 429 ? new Error('Muchos intentos seguidos. Esperá un rato.') : e; }
+}
+function salir() { guardarSesion(null); E = structuredClone(NUEVA); tradeos = []; tab = 'tirar'; ultima = lote = loteDe = quiz = album = juego = vuelta = null; deshacer = false; Object.assign(T, { con: null, doy: [], quiero: [], lista: null }); if (ficha.open) ficha.close(); pintar(); }
+async function renovar() {
+  const otra = leerSesion(); // otra pestania pudo haberla renovado
+  if (otra && otra.a !== sesion?.a && otra.t > Date.now() + 60000) return void (sesion = otra);
+  try { guardarSesion(await pedir('/auth/v1/token?grant_type=refresh_token', { refresh_token: sesion.r })); }
+  catch (e) { if (e.status >= 400 && e.status < 500 && e.status !== 429) { salir(); throw new Error('Se cerró tu sesión. Entrá de nuevo.'); } throw e; }
+}
+// Las jugadas van de a una, asi las respuestas no se pisan
+let cola = Promise.resolve();
+function jugar(accion, d = {}) {
+  const x = cola.then(async () => {
+    if (!sesion) throw new Error('Entrá con tu cuenta.');
+    if (sesion.t < Date.now() + 60000) await renovar();
+    let o;
+    try { o = await pedir('/rest/v1/rpc/jugar', { accion, d }, sesion.a); }
+    catch (e) { if (e.status !== 401) throw e; await renovar(); o = await pedir('/rest/v1/rpc/jugar', { accion, d }, sesion.a); }
+    aplicar(o, accion);
+    return o;
+  });
+  cola = x.catch(() => {});
+  return x;
+}
+function aplicar(o, accion) {
+  Object.assign(E, o.E); tradeos = o.tradeos;
+  if (o.todo) E.cartas = o.cartas; else for (const [id, c] of Object.entries(o.cartas)) c ? E.cartas[id] = c : delete E.cartas[id];
+  E.hoy = E.hoy.filter(x => porId.has(x.id)); E.deseos = E.deseos.filter(id => porId.has(id));
+  if (!['pulso', 'jugadores', 'mirar'].includes(accion)) deshacer = false;
+  if (o.bono) avisar(`Regalo de hoy: ${TIRADAS_POR_DIA} tiradas y ${plata(o.bono)}.`);
+  for (const a of o.avisos || []) avisar(a.estado === 'aceptado' ? `¡${a.con} aceptó tu tradeo! Ya tenés ${a.cartas.map(([id]) => porId.get(id)?.n).join(', ')}.` : `${a.con} no quiso el tradeo. Tus cartas volvieron.`);
+  if (o.bono || o.avisos) o.novedad = true;
+}
+
+const MAX_TRADEO = 6;
+// Copias que podes entregar. Si la carta esta subida de rango, una copia queda siempre con vos.
+const libres = (id, h, C = E.cartas) => { const c = C[id]; return !c ? 0 : Math.min(h ? c.h : c.n, c.n + c.h - (c.s ? 1 : 0)); };
+function alcanza(lado, C = E.cartas) {
+  const porCarta = {};
+  for (const [id, h] of lado) (porCarta[id] ||= [0, 0])[h]++;
+  return Object.entries(porCarta).every(([id, [n, h]]) => n <= libres(id, 0, C) && h <= libres(id, 1, C) && n + h <= C[id].n + C[id].h - (C[id].s ? 1 : 0));
+}
+const tengo = id => { const c = E.cartas[id]; return c ? c.n + c.h : 0; };
+const maxNivel = p => 5 - p.r;
+const rango = p => Math.min(4, p.r + (E.cartas[p.id]?.s || 0));
+const estrella = p => p.r + (E.cartas[p.id]?.s || 0) > 4 ? ' ★' : '';
+const extra = (p, c) => p.v * (MULTI[c.s] - 1); // lo que suma el rango
+const faltan = (p, c) => Math.max(0, SUBIR[c.s] - Math.min(c.n, c.n + c.h - 1)); // siempre te queda una copia
+const puedeSubir = (p, c) => c.s < maxNivel(p) && !faltan(p, c);
+function precio(id, holo) { // lo que te pagan por una copia; la ultima se lleva el rango
+  const p = porId.get(id), c = E.cartas[id];
+  return Math.round(p.v * (holo ? X_HOLO : 1) + (tengo(id) === 1 ? extra(p, c) : 0));
+}
+function valorTotal() {
+  let t = 0;
+  for (const [id, c] of Object.entries(E.cartas)) { const p = porId.get(id); if (p) t += p.v * (c.n + c.h * X_HOLO) + extra(p, c); }
+  return t;
+}
+
+// ---------- Interfaz ----------
+// Despues de actualizarse sola, la pagina vuelve a la seccion en la que estabas
+function seccionGuardada() {
+  try { const t = sessionStorage.getItem('figus-seccion'); sessionStorage.removeItem('figus-seccion'); return ['coleccion', 'albumes', 'tienda', 'adivina'].includes(t) ? t : 'tirar'; } catch { return 'tirar'; }
+}
+let tab = seccionGuardada(), ultima = null, lote = null, loteDe = null, filtro = '', mostrar = 60, album = null, anim = false, quiz = null, juego = null, vuelta = null; // vuelta: lo que se acaba de destapar en un minijuego
+const F = { q: '', cat: '', r: '', ord: 'nuevo', qa: '', cata: '', qd: '', qq: '', qj: '' };
+const T = { con: null, doy: [], quiero: [], lista: null }; // tradeo a medio armar
+const GRUPOS = { '': 'Todos', top: 'Especiales', cat: 'Categoría entera', ...CATS };
+
+let reloj;
+function avisar(txt, conDeshacer) {
+  const a = $('#aviso'); a.textContent = txt;
+  if (conDeshacer) { const b = document.createElement('button'); b.textContent = 'Deshacer'; b.dataset.do = 'deshacer'; a.append(b); }
+  clearTimeout(reloj); reloj = setTimeout(() => a.textContent = '', conDeshacer ? 7000 : 4000);
+}
+// Contracaras: cuatro dibujos (dorsos.mjs) que salen al azar
+const DORSOS = [1, 2, 3, 4];
+let dorsoMazo = uno(DORSOS), bolsa = [];
+function sacarDorso() { if (!bolsa.length) bolsa = [...DORSOS]; return bolsa.splice(Math.floor(Math.random() * bolsa.length), 1)[0]; } // salen parejos
+const reverso = (n = sacarDorso()) => `<img src="dorso-${n}.svg" alt=""><em>Dekki</em>`;
+for (const n of DORSOS) new Image().src = `dorso-${n}.svg`; // asi ya estan cuando se da vuelta la carta
+function otroDorso() { // el mazo cambia de dibujo mientras espera
+  const d = main.querySelector('.dorso:not(:disabled)'); if (!d || document.hidden || ocupado) return;
+  dorsoMazo = uno(DORSOS.filter(n => n !== dorsoMazo));
+  if (quieto.matches) return void (d.innerHTML = reverso(dorsoMazo));
+  const giro = (a, b, easing) => d.animate([a, b].map(x => ({ transform: `perspective(900px) rotateY(${x}deg)` })), { duration: 260, easing }).finished;
+  giro(0, 90, 'ease-in').then(() => { d.innerHTML = reverso(dorsoMazo); return giro(-90, 0, 'ease-out'); }).catch(() => {});
+}
+setInterval(otroDorso, 6000);
+const foto = p => `<img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+// Destellos fijos: posicion, tamanio y demora
+const BRILLOS = `<span class="brillos">${[[12, 14, 20, 0], [76, 22, 26, .7], [30, 48, 14, 1.3], [82, 62, 18, 1.8], [16, 78, 24, 1]].map(([x, y, t, d]) => `<u style="left:${x}%;top:${y}%;--t:${t}px;animation-delay:${d}s"></u>`).join('')}</span>`;
+function sobre(s, extra = '') {
+  return `<span class="sobre ${s.foil ? 'foil' : ''}" style="--a:${s.a};--b:${s.b};--w:${Math.max(...s.n.split(' ').map(x => x.length))}"><span class="cuerpo">${foto(s.portada)}<span class="tinte"></span><span class="logo">Dekki</span>${extra}
+  <span class="texto"><b>${esc(s.n)}</b>${s.d ? `<small>${esc(s.d)}</small>` : ''}</span><span class="sello"></span><span class="luz"></span></span></span>`;
+}
+function carta(p, { h, chapa, izq, boton = true, falta, base, clase = '', i = 0 } = {}) {
+  const c = E.cartas[p.id], e = boton ? 'button' : 'div', subida = !base && !falta && c, r = subida ? rango(p) : p.r;
+  return `<${e} class="carta r${r} ${h ? 'holo' : ''} ${falta ? 'falta' : ''} ${clase}" style="--i:${i}" ${boton ? `data-do="ver" data-id="${p.id}"` : ''}>
+  ${chapa ? `<span class="chapa">${chapa}</span>` : ''}${izq ? `<span class="chapa izq">${izq}</span>` : ''}
+  <span class="foto"><i>${esc(p.n[0])}</i>${foto(p)}${!falta && (h || r >= 3) ? BRILLOS : ''}</span>
+  <span class="pie"><b>${esc(p.n)}</b><small>${esc(p.s)}</small><small class="fila"><span>${RAREZAS[r]}${subida ? estrella(p) : ''}</span><span>${plata(p.v * (h ? X_HOLO : 1) + (subida ? extra(p, c) : 0))}</span></small></span>${clase === 'sale' ? `<span class="reverso" aria-hidden="true">${reverso()}</span>` : ''}</${e}>`;
+}
+function mini(id, h, accion, i = '', n = 0, quien = 'tenés') {
+  const p = porId.get(id), e = accion ? 'button' : 'div'; if (!p) return '';
+  return `<${e} class="mini r${p.r}" ${accion ? `data-do="${accion}" data-id="${id}" data-h="${h ? 1 : ''}" data-i="${i}" ${accion.startsWith('sacar') ? `aria-label="Quitar ${esc(p.n)}"` : ''}` : ''}>${foto(p)}<span><b>${esc(p.n)}</b><small>${esc(p.s)}</small><small>${RAREZAS[p.r]}${h ? ' holo' : ''}${n > 1 ? `, ${quien} ${n}` : ''}</small></span></${e}>`;
+}
+const opc = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${k}" ${k === String(v) ? 'selected' : ''}>${t}</option>`).join('');
+
+const vistas = {
+tirar() {
+  const n = E.gratis + E.extra, p = ultima && porId.get(ultima.id);
+  const izq = `<div class="izq"><p class="cuenta">${n}</p><h2>${n === 1 ? 'tirada te queda' : 'tiradas te quedan'}</h2>
+    ${n ? '' : `<p class="nota">Mañana tenés ${TIRADAS_POR_DIA} más.</p>`}
+    <div class="acciones">${!n ? '<button class="rojo" data-tab="adivina">Ganar tiradas</button><button class="claro" data-tab="tienda">Comprar</button>' : `<button class="rojo" data-do="tirar">Tirar una</button>
+    <button class="claro" data-do="tirarTodas" ${n > 1 ? '' : 'disabled'}>Tirar ${Math.min(n, 10) > 1 ? Math.min(n, 10) : 'varias'} juntas</button>`}</div>
+    <div class="medidor">Legendaria asegurada en ${GARANTIA - E.sin}<div><i style="width:${E.sin / GARANTIA * 100}%"></i></div></div></div>`;
+  if (lote) return `<div class="barra"><h2>${loteDe ? `Sobre ${esc(loteDe.n)}` : `Salieron ${lote.length}`}</h2></div>
+    <div class="grilla">${lote.map((x, i) => carta(porId.get(x.id), { i, base: true, h: x.h, chapa: x.nueva ? 'Nueva' : '', izq: x.h ? 'Holo' : '', clase: anim ? 'sale' : '' })).join('')}</div>
+    <div class="barra"><button class="rojo" data-do="cerrarLote">Listo</button>${loteDe ? `<button class="claro" data-do="abrirSobre" data-k="${esc(loteDe.k)}" ${E.plata >= cuesta(loteDe) ? '' : 'disabled'}>Abrir otro por ${plata(cuesta(loteDe))}</button>` : ''}</div>`;
+  const quedan = p && E.cartas[p.id]?.[ultima.h ? 'h' : 'n'] > 0;
+  const der = p ? `<div class="der">
+    
+    <div class="acciones"><button class="claro" data-do="vender" data-id="${p.id}" data-h="${ultima.h ? 1 : ''}" ${quedan ? '' : 'disabled'}>${quedan ? 'Vender por ' + plata(precio(p.id, ultima.h)) : 'Vendida'}</button></div></div>`
+    : `<div class="der vacia"><h2>Tocá el mazo y mirá quién te toca</h2></div>`;
+  return `<section class="mesa">${izq}<div class="centro">${p ? `<div class="rayos r${p.r}">${carta(p, { base: true, h: ultima.h, chapa: ultima.nueva ? 'Nueva' : tengo(p.id) > 1 ? '×' + tengo(p.id) : '', izq: ultima.h ? 'Holo' : '', clase: anim ? 'sale' : '' })}</div>`
+    : `<button class="dorso" data-do="tirar" aria-label="Tirar una carta" ${n ? '' : 'disabled'}>${reverso(dorsoMazo)}</button>`}</div>${der}</section>
+    ${E.hoy.length ? `<section class="hoy"><h3>Lo que te salió hoy</h3><div class="grilla">${E.hoy.slice(0, 20).map(x => carta(porId.get(x.id), { base: true, h: x.h, izq: x.h ? 'Holo' : '', falta: !tengo(x.id) })).join('')}</div></section>` : ''}`;
+},
+coleccion() {
+  const ids = Object.keys(E.cartas).filter(id => porId.has(id));
+  if (!ids.length) return `<h2>Tu colección</h2><div class="barra"></div><div class="vacio"><h3>Todavía no tenés cartas</h3><button class="rojo" data-tab="tirar">Ir a tirar</button></div>`;
+  const q = sinTilde(F.q);
+  const l = ids.map(id => porId.get(id)).filter(p => (!F.cat || p.c === F.cat) && (F.r === '' || rango(p) === +F.r) && (!q || sinTilde(p.n + ' ' + p.s).includes(q)));
+  const C = E.cartas;
+  l.sort({ nuevo: (a, b) => C[b.id].t - C[a.id].t, valor: (a, b) => b.v * MULTI[C[b.id].s] - a.v * MULTI[C[a.id].s], nombre: (a, b) => a.n.localeCompare(b.n), rep: (a, b) => tengo(b.id) - tengo(a.id) }[F.ord]);
+  const subibles = ids.filter(id => puedeSubir(porId.get(id), C[id]));
+  const rep = ids.reduce((s, id) => { const x = Math.max(0, C[id].n - 1); return { n: s.n + x, v: s.v + x * porId.get(id).v }; }, { n: 0, v: 0 });
+  return `<h2 class="valor"><small>Tu colección vale</small>${plata(valorTotal())}</h2>
+  <div class="barra"><input id="q" type="search" placeholder="Buscar personaje o serie" aria-label="Buscar" value="${esc(F.q)}">
+  <select id="cat" aria-label="Categoría">${opc({ '': 'Todo', ...CATS }, F.cat)}</select>
+  <select id="r" aria-label="Rareza"><option value="">Toda rareza</option>${opc({ ...RAREZAS }, F.r)}</select>
+  <select id="ord" aria-label="Orden">${opc({ nuevo: 'Últimas', valor: 'Más valiosas', rep: 'Más repetidas', nombre: 'Por nombre' }, F.ord)}</select>
+  ${subibles.length ? `<button class="rojo" data-do="subirTodas">Subir de rango ${subibles.length === 1 ? '1 carta' : subibles.length + ' cartas'}</button>` : ''}
+  <button data-do="venderRep" ${rep.n ? '' : 'disabled'}>${rep.n ? `Vender ${rep.n} repetidas (${plata(rep.v)})` : 'Sin repetidas'}</button></div>
+  ${l.length ? `<div class="grilla">${l.slice(0, mostrar).map(p => carta(p, { h: C[p.id].h > 0, izq: puedeSubir(p, C[p.id]) ? '¡Subila!' : C[p.id].h ? 'Holo' : '', chapa: tengo(p.id) > 1 ? '×' + tengo(p.id) : '' })).join('')}</div>` : '<div class="vacio"><h3>Ninguna carta coincide</h3></div>'}
+  ${l.length > mostrar ? '<button class="mas" data-do="mas">Ver más</button>' : ''}`;
+},
+albumes() {
+  if (album) {
+    const a = albumes.get(album), t = a.ps.filter(p => tengo(p.id)).length, cob = E.premios.includes(a.k);
+    return `<button class="claro" data-do="volver">Volver a los álbumes</button><div class="barra"><h2>${esc(a.n)}</h2></div>
+    <p class="nota">${t} de ${a.ps.length}. Tocá una que te falte para sumarla a tus deseados.</p>
+    <div class="progreso"><i style="width:${t / a.ps.length * 100}%"></i></div>
+    <div class="barra"><button class="rojo" data-do="premio" data-k="${esc(a.k)}" ${t === a.ps.length && !cob ? '' : 'disabled'}>${cob ? 'Premio cobrado' : `Premio por completarlo: ${plata(a.premio)}`}</button></div>
+    <div class="grilla">${a.ps.slice(0, mostrar).map(p => carta(p, { falta: !tengo(p.id), h: E.cartas[p.id]?.h > 0, chapa: E.deseos.includes(p.id) ? 'Deseada' : '' })).join('')}</div>
+    ${a.ps.length > mostrar ? '<button class="mas" data-do="mas">Ver más</button>' : ''}`;
+  }
+  const q = sinTilde(F.qa);
+  const l = [...albumes.values()].filter(a => (!F.cata || a.c === F.cata) && (!q || sinTilde(a.n).includes(q) || a.ps.some(p => sinTilde(p.n).includes(q))))
+    .map(a => ({ a, t: a.ps.filter(p => tengo(p.id)).length })).sort((x, y) => y.t / y.a.ps.length - x.t / x.a.ps.length || y.a.ps[0].v - x.a.ps[0].v);
+  return `<h2>Álbumes</h2><p class="nota">Completá una serie y cobrás el premio. Deseados: ${E.deseos.length ? E.deseos.map(id => esc(porId.get(id).n)).join(', ') : `ninguno, podés elegir ${MAX_DESEOS}`}.</p>
+  <div class="barra"><input id="qa" type="search" placeholder="Buscar serie o personaje" aria-label="Buscar álbum" value="${esc(F.qa)}"><select id="cata" aria-label="Categoría">${opc({ '': 'Todo', ...CATS }, F.cata)}</select></div>
+  ${l.length ? `<div class="lista">${l.slice(0, mostrar).map(({ a, t }) => `<button class="album" data-do="album" data-k="${esc(a.k)}">${foto(a.ps[0])}<span><h3>${esc(a.n)}</h3>${t} de ${a.ps.length}${E.premios.includes(a.k) ? ', completo' : ''}<span class="progreso" style="display:block"><i style="width:${t / a.ps.length * 100}%"></i></span></span></button>`).join('')}</div>` : '<div class="vacio"><h3>Ningún álbum coincide</h3></div>'}
+  ${l.length > mostrar ? '<button class="mas" data-do="mas">Ver más</button>' : ''}`;
+},
+tienda() {
+  const b = (k, t) => `<button class="rojo" data-do="comprar" data-k="${k}" ${E.plata >= PRECIO[k] ? '' : 'disabled'}>${compra(PRECIO[k], t)}</button>`;
+  const o = oferta(), abrir = (s, t = 'Abrir') => `<button class="rojo" data-do="abrirSobre" data-k="${esc(s.k)}" ${E.plata >= cuesta(s) ? '' : 'disabled'}>${compra(cuesta(s), t)}</button>`;
+  const l = VENTA.filter(s => !filtro || s.g === filtro || s.c === filtro);
+  return `<h2>Tienda</h2>
+  <section class="oferta" style="--a:${o.a};--b:${o.b}">${sobre(o)}<div class="info"><p>Oferta de hoy</p><p><s>${plata(o.precio)}</s> ${plata(cuesta(o))}</p>${abrir(o)}</div></section>
+  <div class="sueltas"><div><h3>1 tirada <span class="precio">${plata(PRECIO.una)}</span></h3>${b('una', 'Comprar')}</div><div><h3>10 tiradas <span class="precio">${plata(PRECIO.diez)}</span></h3>${b('diez', 'Comprar')}</div></div>
+  <h2>Sobres</h2><div class="fichas">${Object.entries(GRUPOS).map(([k, t]) => `<button data-do="filtrar" data-k="${k}" aria-pressed="${k === filtro}">${t}</button>`).join('')}</div>
+  <div class="sobres">${l.map(s => `<article>${sobre(s, `<span class="chapa">${s.cant} cartas</span>`)}<b class="precio">${plata(cuesta(s))}</b>${abrir(s)}</article>`).join('')}</div>
+  <section class="panel"><h3>Probabilidades</h3><div class="odds">${RAREZAS.map((r, i) => `<div class="r${i}">${r}<i style="width:${PROB[i] / PROB[0] * 100}%"></i>${(PROB[i] * 100).toLocaleString('es-AR')}%</div>`).join('')}</div>
+  <p>Además, ${PROB_HOLO * 100}% de las cartas salen holo y valen ×${X_HOLO}. Con repetidas subís una carta de rango: ${SUBIR.slice(0, 4).join(', ')} según el paso. Por categoría: ${Object.entries(PESO).map(([c, x]) => `${CATS[c]} ${(x * 100).toLocaleString('es-AR')}%`).join(', ')}.</p></section>
+  <section class="panel"><h3>Tu cuenta: ${esc(E.nombre)}</h3><p>Tu partida se guarda sola: entrá desde cualquier compu o celular con tu usuario.</p>
+  <form id="canje" class="pegar"><input name="codigo" type="text" autocomplete="off" spellcheck="false" placeholder="¿Tenés un código de regalo?" aria-label="Código de regalo" required><button>Canjear</button></form>
+  <div class="acciones"><button class="claro" data-do="salir">Cerrar sesión</button></div></section>
+  <p class="nota" style="margin-top:24px">Datos e imágenes: AniList, TVmaze (CC BY-SA) y Wikipedia. Los personajes son de sus dueños; esto es un juego de fans.</p>`;
+},
+tradeo() {
+  const lado = (l, k) => l.map(([id, h], i) => mini(id, h, k, i)).join('');
+  const total = l => plata(l.reduce((s, [id, h]) => s + (porId.get(id)?.v || 0) * (h ? X_HOLO : 1), 0));
+  const buscar = (q, l) => { q = sinTilde(q.trim()); return q ? l.filter(p => sinTilde(p.n + ' ' + p.s).includes(q)) : l; };
+  // Cartas de alguien que todavia se pueden sumar al trato
+  const elegibles = (C, ya, q, gusta) => {
+    const usadas = {}; for (const [id, h] of ya) usadas[id + h] = (usadas[id + h] || 0) + 1;
+    return buscar(q, Object.keys(C).filter(id => porId.has(id)).map(id => porId.get(id))).sort((a, b) => gusta.includes(b.id) - gusta.includes(a.id) || b.v - a.v)
+      .flatMap(p => [0, 1].map(h => [p.id, h, libres(p.id, h, C) - (usadas[p.id + h] || 0)])).filter(([id, h, n]) => n > 0 && alcanza([...ya, [id, h]], C));
+  };
+  const llegan = tradeos.filter(o => !o.mio), mias = tradeos.filter(o => o.mio), c = T.con;
+  const trato = (o, a, b) => `<div class="trato"><div><h4>${a}</h4><div class="minis">${lado(o.doy)}</div><p class="nota">Vale ${total(o.doy)}</p></div><div><h4>${b}</h4><div class="minis">${lado(o.quiero)}</div><p class="nota">Vale ${total(o.quiero)}</p></div></div>`;
+  return `<h2>Tradeo</h2><p class="nota">Elegí un jugador, mirá sus cartas y mandale una oferta. Tus cartas quedan apartadas hasta que conteste.</p>
+  ${llegan.length ? `<section class="panel"><h3>Te ofrecen</h3>${llegan.map(o => `<p><b>${esc(o.con)}</b> te propone:</p>${trato(o, 'Recibís', 'Entregás')}
+    ${alcanza(o.quiero) ? '' : '<p>Te falta alguna de las cartas que piden, o es tu única copia de una que subiste de rango.</p>'}
+    <div class="acciones"><button class="rojo" data-do="aceptar" data-id="${o.id}" ${alcanza(o.quiero) ? '' : 'disabled'}>Aceptar el tradeo</button><button class="claro" data-do="rechazar" data-id="${o.id}">No me sirve</button></div>`).join('<hr>')}</section>` : ''}
+  ${mias.length ? `<section class="panel"><h3>Esperando respuesta</h3>${mias.map(o => `<p>Le ofreciste a <b>${esc(o.con)}</b>:</p>${trato(o, 'Das', 'Pedís')}
+    <button class="claro" data-do="cancelar" data-id="${o.id}">Cancelar y recuperar mis cartas</button>`).join('<hr>')}</section>` : ''}
+  ${c ? `<section class="panel"><div class="barra"><h3>Oferta para ${esc(c.nombre)}</h3><button class="claro" data-do="otroJugador">Elegir otro jugador</button></div>
+  ${c.deseos.some(id => porId.has(id)) ? `<p class="nota">Busca: ${c.deseos.filter(id => porId.has(id)).map(id => esc(porId.get(id).n) + (tengo(id) ? ' (la tenés)' : '')).join(', ')}.</p>` : ''}
+  <div class="trato">
+  <div><h4>Doy ${T.doy.length} de ${MAX_TRADEO}</h4><div class="minis">${lado(T.doy, 'sacarDoy') || '<p class="nota">Elegí de tus cartas.</p>'}</div>
+    <input id="qd" type="search" placeholder="Buscar en mis cartas" aria-label="Buscar en mis cartas" value="${esc(F.qd)}"><div class="minis elegir">${elegibles(E.cartas, T.doy, F.qd, c.deseos).slice(0, 24).map(([id, h, n]) => mini(id, h, 'sumarDoy', '', n)).join('') || '<p class="nota">No hay cartas para dar.</p>'}</div></div>
+  <div><h4>Pido ${T.quiero.length} de ${MAX_TRADEO}</h4><div class="minis">${lado(T.quiero, 'sacarQuiero') || '<p class="nota">Elegí de las suyas.</p>'}</div>
+    <input id="qq" type="search" placeholder="Buscar en las suyas" aria-label="Buscar en las cartas del otro jugador" value="${esc(F.qq)}"><div class="minis elegir">${elegibles(c.cartas, T.quiero, F.qq, E.deseos).slice(0, 24).map(([id, h, n]) => mini(id, h, 'sumarQuiero', '', n, 'tiene')).join('') || '<p class="nota">No hay cartas para pedir.</p>'}</div></div></div>
+  <button class="rojo" data-do="ofrecer" ${T.doy.length && T.quiero.length ? '' : 'disabled'}>Mandar oferta${T.doy.length && T.quiero.length ? `: ${total(T.doy)} por ${total(T.quiero)}` : ''}</button></section>`
+  : `<section class="panel"><h3>¿Con quién?</h3><input id="qj" type="search" autocomplete="off" placeholder="Buscar jugador" aria-label="Buscar jugador" value="${esc(F.qj)}">
+  <div class="jugadores">${!T.lista ? '<p class="nota">Buscando jugadores…</p>' : T.lista.map(x => `<button data-do="elegirJugador" data-n="${esc(x.nombre)}"><i aria-hidden="true">${esc(x.nombre[0].toUpperCase())}</i><b>${esc(x.nombre)}</b><small>${x.cartas ? `${x.cartas} ${x.cartas === 1 ? 'personaje' : 'personajes'}` : 'Todavía no tiene cartas'}${x.online ? ', <em>en línea</em>' : ''}</small></button>`).join('') || '<p class="nota">No hay jugadores con ese nombre. Pasale el link a un amigo.</p>'}</div></section>`}`;
+},
+adivina() {
+  if (!juego) return hubJuegos();
+  if (juego === 'mayor') return verMayor();
+  if (juego === 'memo') return verMemo();
+  const quedan = QUIZ_POR_DIA - E.quiz;
+  if (!quiz && quedan > 0) return VOLVER + '<h2>¿Quién es?</h2><p class="nota">Buscando personaje…</p>';
+  if (!quiz) return `${VOLVER}<h2>¿Quién es?</h2><div class="barra"></div><div class="vacio"><h3>Ya jugaste las ${QUIZ_POR_DIA} de hoy</h3><p>Mañana hay más.</p></div>`;
+  const { p, ops, r } = quiz;
+  return `${VOLVER}<h2>¿Quién es?</h2><p class="nota">${plata(PREMIO_QUIZ)} por acierto. ${quedan ? `Te quedan ${quedan} hoy.` : 'Era la última de hoy.'}</p>
+  <div class="quiz"><div class="incognita ${r ? 'ver' : ''}">${foto(p)}</div><div class="opciones">
+  ${ops.map(o => `<button data-do="responder" data-id="${o.id}" ${r ? 'disabled' : ''} class="${r && o === p ? 'bien' : r === o.id ? 'mal' : ''}">${esc(o.n)}</button>`).join('')}
+  ${r ? `<p>${r === p.id ? '¡Bien!' : 'No era.'} ${esc(p.n)}, de ${esc(p.s)}.</p><button class="claro" data-do="otra">${quedan ? 'Otra' : 'Terminar'}</button>` : ''}</div></div>`;
+}};
+
+// ---------- Juegos ----------
+const VOLVER = '<button class="claro" data-do="volverJuegos">Volver a los juegos</button>';
+const cobrable = ([k, n]) => !E.cobrados.includes(k) && (E.hecho[k] || 0) >= n;
+function hubJuegos() {
+  const { mayor, memo } = E.juegos, quedan = QUIZ_POR_DIA - E.quiz;
+  const ficha = (k, n, d, estado, listo) => `<button class="jueguito" data-do="jugarA" data-k="${k}"><span class="ico" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#ffd66b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${{ quien: 'M11 11a5 5 0 1 1 7 5c-2 1-2 2-2 4M16 26v.1', mayor: 'M9 27V7M4 12l5-5 5 5M23 5v20M18 20l5 5 5-5', memo: 'M5 5h9v9H5zM18 5h9v9h-9zM5 18h9v9H5zM18 18h9v9h-9z' }[k]}"/></svg></span><h3>${n}</h3><span>${d}</span><small>${listo ? 'Listo por hoy' : estado}</small></button>`;
+  return `<h2>Juegos</h2><p class="nota">Ganá tiradas y plata. Se renueva todos los días.</p>
+  <section class="panel"><h3>Retos de hoy</h3><div class="retos">${E.retos.map(([k, n]) => { const v = Math.min(n, E.hecho[k] || 0), ya = E.cobrados.includes(k);
+    return `<div><span><b>${RETOS[k]?.(n) || k}</b><small>${v} de ${n}</small><span class="progreso"><i style="width:${v / n * 100}%"></i></span></span><button class="rojo" data-do="cobrarReto" data-k="${k}" ${cobrable([k, n]) ? '' : 'disabled'}>${ya ? 'Cobrado' : '+1 tirada'}</button></div>`; }).join('')}</div>
+  <p class="nota">Cobrá los tres y te llevás ${plata(PREMIO_RETOS)} más.</p></section>
+  <div class="jueguitos">
+  ${ficha('quien', '¿Quién es?', `Foto borrosa, cuatro nombres. ${plata(PREMIO_QUIZ)} por acierto.`, `Te quedan ${quedan}`, !quedan)}
+  ${ficha('mayor', '¿Cuál vale más?', `${plata(PREMIO_MAYOR)} por acierto y una tirada a los 5 y a los ${TOPE_MAYOR}. Si errás, se termina.`, mayor ? `Llevás ${mayor.n}` : 'Un intento por día', mayor?.fin)}
+  ${ficha('memo', 'Memotest', `Encontrá los 6 pares en ${TURNOS_MEMO} turnos y ganás una tirada y ${plata(PREMIO_MEMO)}.`, memo ? `Turno ${memo.v + 1} de ${TURNOS_MEMO}` : 'Un intento por día', memo?.fin)}</div>`;
+}
+function verMayor() {
+  const m = E.juegos.mayor; if (!m) return VOLVER + '<h2>¿Cuál vale más?</h2><p class="nota">Buscando cartas…</p>';
+  if (m.fin && !vuelta) return `${VOLVER}<h2>¿Cuál vale más?</h2><div class="barra"></div><div class="vacio"><h3>${m.n === TOPE_MAYOR ? '¡Las acertaste todas!' : `Llegaste a ${m.n}`}</h3><p>Mañana hay otro intento.</p></div>`;
+  const [a, b] = [vuelta?.a || m.a, vuelta?.b || m.b].map(id => porId.get(id)), gana = a.v > b.v ? a : b;
+  const c = (p, ver) => `<button class="duelo r${p.r} ${vuelta ? p === gana ? 'bien' : 'mal' : ''}" data-do="elegirMayor" data-id="${p.id}" ${vuelta ? 'disabled' : ''}>${foto(p)}<b>${esc(p.n)}</b><small>${esc(p.s)}</small><span>${ver ? plata(p.v) : '¿?'}</span></button>`;
+  return `${VOLVER}<h2>¿Cuál vale más?</h2><p class="nota">Aciertos: ${m.n}. ${m.n < 5 ? 'A los 5 ganás una tirada.' : m.n < TOPE_MAYOR ? `A los ${TOPE_MAYOR} ganás otra tirada.` : ''}</p>
+  <div class="duelos">${c(a, vuelta || m.n)}${c(b, vuelta)}</div>
+  ${vuelta ? `<div class="barra"><h3>${vuelta.bien ? '¡Bien!' : 'No era.'}</h3><button class="rojo" data-do="seguirMayor">${m.fin ? 'Terminar' : 'Siguiente'}</button></div>` : ''}`;
+}
+function verMemo() {
+  const m = E.juegos.memo; if (!m) return VOLVER + '<h2>Memotest</h2><p class="nota">Mezclando cartas…</p>';
+  return `${VOLVER}<h2>Memotest</h2><p class="nota">${m.fin ? m.gano ? `¡Ganaste! Una tirada y ${plata(PREMIO_MEMO)}. Mañana hay otro.` : 'Se terminaron los turnos. Mañana hay otro.' : `Turno ${m.v + 1} de ${TURNOS_MEMO}. Encontrá los 6 pares.`}</p>
+  <div class="memo">${m.c.map((id, i) => { const p = porId.get(id || vuelta?.[i]); return p ? `<div class="abierta r${p.r}">${foto(p)}<b>${esc(p.n)}</b></div>` : `<button data-do="voltear" data-i="${i}" aria-label="Carta ${i + 1}" ${m.fin || vuelta ? 'disabled' : ''}>?</button>`; }).join('')}</div>`;
+}
+const portada = () => `<section class="entrada"><div><h2>${alta ? 'Creá tu cuenta' : 'Entrá a tu colección'}</h2>
+  <p>${TIRADAS_POR_DIA} tiradas por día y tradeos con otros jugadores.</p>
+  <form id="cuenta"><label>Usuario<input name="nombre" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="16" pattern="[A-Za-z0-9_]+" title="Letras, números o guion bajo"></label>
+  <label>Contraseña<input name="clave" type="password" autocomplete="${alta ? 'new-password' : 'current-password'}" required minlength="8" maxlength="72"></label>
+  ${alta ? '<p class="nota">Mínimo 8 caracteres. Anotala: como no pedimos mail, no se puede recuperar.</p>' : ''}
+  <button class="rojo">${alta ? 'Crear cuenta' : 'Entrar'}</button></form>
+  <button class="claro" data-do="cambiarModo">${alta ? 'Ya tengo cuenta' : 'Soy nuevo, crear cuenta'}</button></div></section>`;
+let alta = !sesion;
+function pintar() {
+  document.body.classList.toggle('afuera', !E.nombre);
+  if (!E.nombre) { $('#saldo').textContent = ''; main.innerHTML = !sesion ? portada() : sinRed ? '<div class="vacio"><h3>No pude cargar tu partida</h3><button class="rojo" data-do="reintentar">Reintentar</button></div>' : '<p class="nota">Cargando tu partida…</p>'; return; }
+  const llegan = tradeos.filter(o => !o.mio).length;
+  const listos = E.retos.filter(cobrable).length;
+  $('nav [data-tab=adivina]').textContent = listos ? `Juegos (${listos})` : 'Juegos';
+  $('nav [data-tab=tradeo]').textContent = llegan ? `Tradeo (${llegan})` : 'Tradeo';
+  mostrarSaldo(E.plata);
+  $('#menu').classList.toggle('punto', listos + llegan > 0); // hay algo para cobrar o una oferta
+  document.querySelectorAll('nav button').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const f = document.activeElement, id = main.contains(f) && f.id, pos = id && f.type === 'search' ? f.selectionStart : null;
+  const accion = main.contains(f) && !id ? f.dataset.do : null;
+  main.innerHTML = vistas[tab]();
+  if (id) { const n = document.getElementById(id); n?.focus(); if (pos !== null) n?.setSelectionRange(pos, pos); }
+  else if (accion && accion !== 'ver') main.querySelector(`[data-do="${accion}"]:not(:disabled)`)?.focus({ preventScroll: true });
+  const tira = main.querySelector('.fichas'), puesta = tira?.querySelector('[aria-pressed=true]');
+  if (puesta) tira.scrollLeft = puesta.offsetLeft - tira.offsetLeft - 28;
+  animarVista();
+  if (anim) festejar();
+  anim = false;
+}
+// ---------- Efectos ----------
+const quieto = matchMedia('(prefers-reduced-motion:reduce)');
+const COLORES = { 2: ['#8a35d1', '#5fd4ff', '#fff'], 3: ['#ef7a00', '#ffe58a', '#fff'], 4: ['#ff3d6e', '#ffe066', '#4dff9d', '#3dc8ff', '#a04dff', '#fff'] };
+function explotar(el, r) {
+  const b = el.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) return;
+  const capa = el.closest('dialog') || document.body, grande = !!el.closest('.centro,dialog'), n = Math.round([0, 0, 16, 34, 64][r] * (grande ? 1 : .5));
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('i'), a = Math.random() * 7, d = b.width * (.6 + Math.random() * .9);
+    s.className = 'chispa'; s.style.cssText = `left:${b.left + b.width / 2}px;top:${b.top + b.height / 2}px;--t:${10 + Math.random() * 22}px;background:${uno(COLORES[r])}`;
+    capa.append(s);
+    s.animate([{ transform: 'translate(-50%,-50%) scale(1.2)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(.8) rotate(160deg)`, opacity: 1, offset: .6 }, { transform: `translate(${Math.cos(a) * d * 1.1}px,${Math.sin(a) * d + 90}px) scale(0) rotate(300deg)`, opacity: 0 }],
+      { duration: 900 + Math.random() * 700, easing: 'cubic-bezier(.1,.8,.4,1)' }).finished.finally(() => s.remove());
+  }
+  if (r === 4) {
+    const f = document.createElement('div'); f.className = 'flash'; f.style.background = '#fff'; capa.append(f);
+    f.animate([{ opacity: .75 }, { opacity: 0 }], { duration: 600 }).finished.finally(() => f.remove());
+    main.animate([0, -9, 8, -6, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 380 });
+  }
+}
+function festejar() {
+  if (quieto.matches) return;
+  main.querySelectorAll('.carta.sale').forEach((el, i) => {
+    const p = porId.get(el.dataset.id), r = el.classList.contains('holo') ? Math.max(p.r, 3) : p.r;
+    if (r >= 2) setTimeout(() => el.isConnected && explotar(el, r), i * 130 + [0, 0, 550, 850, 1450][p.r]);
+  });
+}
+// Rompe el sobre: tiembla, se corta arriba y se va. Un toque lo saltea.
+let abriendo = false;
+async function romper(s) {
+  if (quieto.matches) return;
+  abriendo = true;
+  const o = document.createElement('div'); o.id = 'abrir'; o.style.setProperty('--b', s.b);
+  o.innerHTML = `<div class="par"><div class="base">${sobre(s)}</div><div class="tapa">${sobre(s)}</div><div class="rayo"></div></div>`;
+  document.body.append(o);
+  const par = o.firstChild, [base, tapa, rayo] = par.children, seguir = { fill: 'forwards' };
+  const todas = [
+    o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }),
+    par.animate([{ transform: 'translateY(60vh) rotate(-14deg) scale(.6)' }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' }),
+    par.animate([0, -3, 3, -4, 4, -5, 5, -3, 0].map(x => ({ transform: `rotate(${x}deg) scale(${1 + Math.abs(x) / 90})` })), { duration: 560, delay: 560 }),
+    rayo.animate([{ transform: 'scaleX(0)', transformOrigin: 'left' }, { transform: 'scaleX(1)', transformOrigin: 'left' }], { duration: 260, delay: 1120, ...seguir }),
+    tapa.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(46%,-70%) rotate(48deg)', opacity: 0 }], { duration: 480, delay: 1340, easing: 'ease-out', ...seguir }),
+    base.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(80vh) rotate(6deg)', opacity: 1 }], { duration: 480, delay: 1480, easing: 'cubic-bezier(.6,0,.9,.4)', ...seguir }),
+    rayo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 1560, ...seguir }),
+  ];
+  o.onclick = () => todas.forEach(a => a.finish());
+  await Promise.all(todas.map(a => a.finished.catch(() => 0)));
+  o.remove(); abriendo = false;
+}
+// La luz y la inclinacion siguen al puntero
+let viva = null;
+const soltar = () => { if (viva) { viva.classList.remove('viva'); viva.style.removeProperty('--mx'); viva.style.removeProperty('--my'); viva = null; } };
+document.addEventListener('pointermove', e => {
+  const c = quieto.matches ? null : e.target.closest?.('.carta:not(.falta),.sobre,.dorso:not(:disabled)');
+  if (c !== viva) soltar();
+  if (!c) return;
+  // offsetWidth no cambia con la inclinacion, asi la carta no tiembla en los bordes
+  const b = c.getBoundingClientRect(), k = v => Math.min(1, Math.max(0, v)).toFixed(3);
+  viva = c; c.classList.add('viva');
+  c.style.setProperty('--mx', k((e.clientX - (b.left + b.width / 2)) / c.offsetWidth + .5));
+  c.style.setProperty('--my', k((e.clientY - (b.top + b.height / 2)) / c.offsetHeight + .5));
+});
+document.addEventListener('pointerleave', soltar);
+document.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') soltar(); });
+document.addEventListener('pointercancel', soltar);
+// Sin puntero encima, la carta grande se balancea sola (en el celular tambien se ve el brillo)
+function balanceo(t) {
+  const c = quieto.matches ? null : ficha.open ? ficha.querySelector('.carta:not(.falta)') : main.querySelector('.centro .carta,.dorso:not(:disabled)');
+  if (c && c !== viva) {
+    c.classList.add('viva');
+    c.style.setProperty('--mx', (.5 + Math.sin(t / 1300) * .42).toFixed(3));
+    c.style.setProperty('--my', (.5 + Math.cos(t / 1700) * .32).toFixed(3));
+  }
+  requestAnimationFrame(balanceo);
+}
+requestAnimationFrame(balanceo);
+
+function subida(p, c) {
+  if (c.s >= maxNivel(p)) return '<p>Llegó al rango máximo.</p>';
+  const f = faltan(p, c), n = SUBIR[c.s], a = Math.min(4, p.r + c.s + 1), nombre = RAREZAS[a] + (p.r + c.s + 1 > 4 ? ' ★' : '');
+  return `<div class="subida r${a}"><span>${n - f} de ${n} repetidas para ${nombre}</span><div class="progreso"><i style="width:${(n - f) / n * 100}%"></i></div>
+  <button class="rojo" data-do="subir" data-id="${p.id}" ${f ? 'disabled' : ''}>Subir a ${nombre}</button></div>`;
+}
+function abrirFicha(id) {
+  const p = porId.get(id), c = E.cartas[id], d = E.deseos.includes(id);
+  ficha.innerHTML = `<div class="det">${carta(p, { boton: false, h: c?.h > 0, falta: !c })}<div class="info">
+  
+  ${c ? `<p>Tenés ${c.n} ${c.n === 1 ? 'normal' : 'normales'}${c.h ? ` y ${c.h} holo` : ''}${c.s ? `. Era ${RAREZAS[p.r].toLowerCase()} y la subiste ${c.s === 1 ? 'una vez' : c.s + ' veces'}` : ''}.</p>
+  ${subida(p, c)}
+  <div class="acciones">${c.n ? `<button data-do="vender" data-id="${id}">Vender por ${plata(precio(id))}</button>` : ''}${c.h ? `<button data-do="vender" data-id="${id}" data-h="1">Vender holo por ${plata(precio(id, true))}</button>` : ''}
+</div>` : '<p>Todavía no la tenés.</p>'}
+  <button class="claro" data-do="desear" data-id="${id}" ${!d && E.deseos.length >= MAX_DESEOS ? 'disabled' : ''}>${d ? 'Quitar de deseadas' : E.deseos.length >= MAX_DESEOS ? `Ya tenés ${MAX_DESEOS} deseadas` : 'Marcar como deseada'}</button>
+  </div></div><button class="claro cerrar" data-do="cerrar">Cerrar</button>`;
+  if (!ficha.open) { ficha.tabIndex = -1; ficha.showModal(); ficha.focus(); } // sin esto el celular marca el boton de vender
+}
+const hacer = {
+  async tirar() { const { res } = await jugar('tirar', { n: 1 }); ultima = res[0]; lote = loteDe = null; anim = true; },
+  async tirarTodas() { const { res } = await jugar('tirar', { n: 10 }); lote = res; loteDe = null; ultima = null; anim = true; scrollTo(0, 0); },
+  cerrarLote() { if (loteDe) tab = 'tienda'; lote = loteDe = null; scrollTo(0, 0); },
+  filtrar({ k }) { filtro = k; },
+  ver(d) { abrirFicha(d.id); return false; },
+  cerrar() { ficha.close(); return false; },
+  async vender({ id, h }) {
+    const { res } = await jugar('vender', { id, h: h ? 1 : 0 });
+    ficha.close(); deshacer = true; avisar(`Vendiste ${porId.get(id).n} por ${plata(res)}.`, true);
+  },
+  async venderRep() { const { res } = await jugar('venderRep'); deshacer = true; avisar(`Vendiste ${res.n} repetidas por ${plata(res.v)}.`, true); },
+  async deshacer() { if (!deshacer) return; await jugar('deshacer'); avisar('Venta deshecha.'); },
+  async subir({ id }) {
+    await jugar('subir', { id }); const p = porId.get(id); abrirFicha(id);
+    const el = ficha.querySelector('.carta');
+    if (!quieto.matches) { el.insertAdjacentHTML('beforeend', `<span class="reverso" aria-hidden="true">${reverso()}</span>`); el.classList.add('sale'); setTimeout(() => el.isConnected && explotar(el, Math.max(2, rango(p))), [0, 350, 350, 550, 1150][rango(p)]); }
+  },
+  async subirTodas() { const { res: n } = await jugar('subirTodas'); F.ord = 'nuevo'; avisar(n === 1 ? 'Subiste una carta de rango.' : `Hiciste ${n} subidas de rango.`); },
+  async desear({ id }) { await jugar('desear', { id }); if (ficha.open) abrirFicha(id); },
+  album({ k }) { album = k; mostrar = 60; scrollTo(0, 0); },
+  volver() { album = null; mostrar = 60; },
+  mas() { mostrar += 60; },
+  async premio({ k }) { await jugar('premio', { k }); const a = albumes.get(k); avisar(`Completaste ${a.n}: ${plata(a.premio)}.`); },
+  async comprar({ k }) { await jugar('comprar', { k }); avisar(k === 'una' ? 'Sumaste una tirada.' : 'Sumaste 10 tiradas.'); },
+  async abrirSobre({ k }) {
+    const s = sobrePorK.get(k); if (!s || abriendo) return;
+    const { res } = await jugar('sobre', { k });
+    lote = res; loteDe = s; ultima = null;
+    await romper(s); tab = 'tirar'; anim = true; scrollTo(0, 0);
+  },
+  async responder({ id }) { if (!quiz || quiz.r) return; const { res } = await jugar('responder', { id }); quiz.p = porId.get(res); quiz.r = id; },
+  async otra() { quiz = null; await cargarTab(); },
+  async jugarA({ k }) { juego = k; vuelta = null; scrollTo(0, 0); pintar(); await cargarTab(); },
+  volverJuegos() { juego = vuelta = null; if (quiz?.r) quiz = null; scrollTo(0, 0); },
+  async cobrarReto({ k }) { const { res } = await jugar('reto', { k }); avisar(res ? `¡Los tres retos! Una tirada y ${plata(PREMIO_RETOS)}.` : 'Ganaste una tirada.'); },
+  async elegirMayor({ id }) {
+    vuelta = (await jugar('mayor', { id })).res; const { n } = E.juegos.mayor;
+    if (vuelta.bien && (n === 5 || n === TOPE_MAYOR)) avisar(`¡${n} aciertos! Ganaste una tirada.`);
+  },
+  seguirMayor() { vuelta = null; },
+  async voltear({ i }) {
+    const { res } = await jugar('memo', { i: +i });
+    if (res.par === false) { // se ven un momento y se tapan
+      vuelta = { [res.i]: res.id, [res.j]: res.jd }; pintar();
+      await new Promise(f => setTimeout(f, 1000)); vuelta = null;
+    } else if (E.juegos.memo.gano) avisar(`¡Memotest completo! Una tirada y ${plata(PREMIO_MEMO)}.`);
+  },
+  async elegirJugador({ n }) { const { res } = await jugar('mirar', { nombre: n }); T.con = res; T.doy = []; T.quiero = []; F.qd = F.qq = ''; },
+  otroJugador() { T.con = null; T.doy = []; T.quiero = []; return cargarTab(); },
+  salir() { salir(); return false; },
+  cambiarModo() { alta = !alta; },
+  reintentar() { empezar(); return false; },
+  sumarDoy({ id, h }) { const x = [id, h ? 1 : 0]; if (T.doy.length < MAX_TRADEO && alcanza([...T.doy, x])) T.doy.push(x); else avisar(`Hasta ${MAX_TRADEO} cartas por lado.`); },
+  sumarQuiero({ id, h }) { const x = [id, h ? 1 : 0]; if (T.quiero.length < MAX_TRADEO && alcanza([...T.quiero, x], T.con.cartas)) T.quiero.push(x); else avisar(`Hasta ${MAX_TRADEO} cartas por lado.`); },
+  sacarDoy({ i }) { T.doy.splice(i, 1); },
+  sacarQuiero({ i }) { T.quiero.splice(i, 1); },
+  async ofrecer() {
+    const { nombre } = T.con;
+    try { await jugar('ofrecer', { para: nombre, doy: T.doy, quiero: T.quiero }); }
+    catch (e) { if (!e.red) await hacer.elegirJugador({ n: nombre }).catch(() => {}); throw e; }
+    T.con = null; T.doy = []; T.quiero = []; T.lista = null; scrollTo(0, 0); avisar(`Oferta enviada a ${nombre}.`); await cargarTab();
+  },
+  async cancelar({ id }) { await jugar('cancelar', { id }); avisar('Oferta cancelada: tus cartas volvieron.'); },
+  async aceptar({ id }) {
+    const { res } = await jugar('aceptar', { id });
+    T.con = null; T.doy = []; T.quiero = []; lote = res; loteDe = null; ultima = null; tab = 'tirar'; anim = true; scrollTo(0, 0); avisar('¡Tradeo cerrado! Estas son tus cartas.');
+  },
+  async rechazar({ id }) { await jugar('rechazar', { id }); avisar('Oferta rechazada.'); },
+};
+
+// Lo que una seccion necesita pedir antes de mostrarse
+async function cargarTab() {
+  if (tab === 'tradeo' && !T.con) T.lista = (await jugar('jugadores', { q: F.qj.trim() })).res;
+  if (tab === 'adivina' && ['mayor', 'memo'].includes(juego) && !E.juegos[juego]) await jugar(juego);
+  if (tab === 'adivina' && juego === 'quien' && !quiz && E.quiz < QUIZ_POR_DIA) {
+    const { res } = await jugar('pregunta');
+    quiz = { p: porId.get(res.id), ops: res.ops.map(id => porId.get(id)).sort((a, b) => a.n.localeCompare(b.n)), r: null };
+  }
+}
+const fallo = e => { console.error(e); avisar(e.message); };
+// Microanimaciones: solo cuando algo cambia, para que no se repitan en cada pintada
+let vistaVista = '', filtroVisto = '', tiradasVistas = null, saldoVisto = null, turnoSaldo = 0;
+function aparecer(els, alto = 16, paso = 40) {
+  [...els].slice(0, 12).forEach((el, i) => el.animate([{ opacity: 0, transform: `translateY(${alto}px)` }, {}], { duration: 420, delay: Math.min(i, 8) * paso, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
+}
+function animarVista() {
+  const clave = [tab, album, juego, !!lote].join('|'), n = E.gratis + E.extra, L = '.grilla,.sobres,.lista,.jueguitos';
+  if (!quieto.matches) {
+    const lista = main.querySelectorAll('.grilla>:not(.sale),.sobres>*,.lista>*,.jueguitos>*');
+    if (clave !== vistaVista) {
+      aparecer([...main.children].filter(x => !x.matches(L)));
+      aparecer(lista, 26, 45);
+      main.querySelectorAll('.progreso i,.medidor i').forEach(x => x.animate([{ transform: 'scaleX(0)', transformOrigin: 'left' }, { transform: 'scaleX(1)', transformOrigin: 'left' }], { duration: 800, delay: 180, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
+    } else if (filtro !== filtroVisto) aparecer(lista, 26, 45);
+    if (tiradasVistas !== null && n !== tiradasVistas) main.querySelector('.cuenta')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.28)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
+  }
+  vistaVista = clave; filtroVisto = filtro; tiradasVistas = n;
+}
+function mostrarSaldo(x) { // la plata sube o baja contando
+  const el = $('#saldo'), de = el.textContent ? saldoVisto : null, turno = ++turnoSaldo;
+  saldoVisto = x;
+  if (de === null || de === x || quieto.matches) { el.removeAttribute('aria-busy'); el.textContent = plata(x); return; }
+  el.setAttribute('aria-busy', 'true');
+  el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+  const t0 = performance.now();
+  requestAnimationFrame(function paso(t) {
+    if (turno !== turnoSaldo) return;
+    const k = Math.min(1, Math.max(0, (t - t0) / 600));
+    el.textContent = plata(de + (x - de) * (1 - (1 - k) ** 3));
+    if (k < 1) requestAnimationFrame(paso); else el.removeAttribute('aria-busy');
+  });
+}
+function abrirMenu(si) { $('header').classList.toggle('abierto', si); $('#menu').setAttribute('aria-expanded', si); $('#menu path').setAttribute('d', si ? 'M6 6l14 14M20 6L6 20' : 'M3 7h20M3 13h20M3 19h20'); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') abrirMenu(false); });
+let ocupado = false;
+async function hacerlo(f) {
+  if (ocupado) return;
+  ocupado = true; document.body.classList.add('ocupado');
+  try { if (await f() !== false) pintar(); } catch (e) { fallo(e); pintar(); }
+  finally { ocupado = false; document.body.classList.remove('ocupado'); }
+}
+async function empezar() {
+  sinRed = false; pintar(); if (!sesion) return;
+  try { await jugar('estado'); } catch (e) { sinRed = !!sesion; fallo(e); }
+  pintar();
+}
+// Cada tanto pregunta si llegaron ofertas o respuestas; en Tradeo, mas seguido
+let ultimoPulso = 0;
+async function pulso(accion = 'pulso') {
+  if (document.hidden || !E.nombre || ocupado || Date.now() - ultimoPulso < (tab === 'tradeo' ? 4000 : 20000)) return;
+  ultimoPulso = Date.now();
+  const antes = JSON.stringify(tradeos.map(o => o.id));
+  try {
+    const o = await jugar(accion), llego = tradeos.find(x => !x.mio && !antes.includes(x.id));
+    if (llego && !o.novedad) avisar(`${llego.con} te mandó una oferta de tradeo.`);
+    if (!ocupado && !lote && (o.todo || o.novedad || antes !== JSON.stringify(tradeos.map(x => x.id)))) pintar();
+  } catch (e) { console.error(e); if (!sesion) fallo(e); }
+}
+setInterval(pulso, 1000);
+
+document.addEventListener('click', e => {
+  if (e.target === ficha) return ficha.close();
+  const abierto = $('header').classList.contains('abierto');
+  if (e.target.closest('#menu')) return abrirMenu(!abierto);
+  if (abierto) { abrirMenu(false); if (!e.target.closest('nav [data-tab]')) return; }
+  const b = e.target.closest('[data-do],[data-tab]'); if (!b || b.disabled) return;
+  if (b.dataset.tab) {
+    if (ocupado) return;
+    tab = b.dataset.tab; album = juego = vuelta = null; if (quiz?.r) quiz = null; lote = loteDe = null; mostrar = 60; pintar(); scrollTo(0, 0);
+    return void cargarTab().then(() => tab === b.dataset.tab && ['tradeo', 'adivina'].includes(tab) && pintar(), fallo);
+  }
+  hacerlo(() => hacer[b.dataset.do](b.dataset));
+});
+let espera;
+main.addEventListener('input', e => {
+  const k = e.target.id; if (!(k in F) || e.target.type !== 'search') return;
+  F[k] = e.target.value; mostrar = 60;
+  if (k === 'qj') { clearTimeout(espera); espera = setTimeout(() => cargarTab().then(pintar, fallo), 300); } else pintar();
+});
+main.addEventListener('change', e => { const t = e.target; if (t.tagName === 'SELECT') { F[t.id] = t.value; mostrar = 60; pintar(); } });
+main.addEventListener('submit', e => {
+  e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+  if (ocupado) return;
+  if (e.target.id === 'canje') return void hacerlo(async () => { await jugar('canjear', { codigo: d.codigo }); avisar('¡Código canjeado!'); });
+  ocupado = true; document.body.classList.add('ocupado');
+  (async () => { if (alta) await pedir('/functions/v1/registro', d); await entrar(d.nombre, d.clave); alta = false; await empezar(); })()
+    .catch(fallo).finally(() => { ocupado = false; document.body.classList.remove('ocupado'); });
+});
+// Si una imagen no carga queda la inicial del personaje
+document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
+// Al volver a la pagina se trae todo de nuevo: pudiste jugar en otro lado
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { ultimoPulso = 0; pulso('estado'); } });
+addEventListener('storage', e => { if (e.key === CLAVE && !leerSesion() !== !sesion) location.reload(); });
+
+
+// ---------- Actualizacion automatica: armar.mjs pone la version en cada publicacion ----------
+const VERSION = '__VERSION__';
+let hayNueva = '';
+// Nunca en medio de algo: una jugada, un sobre, un juego, un trato a medio armar o alguien escribiendo
+const libre = () => !ocupado && !abriendo && !lote && !juego && !ficha.open && !T.con && !$('header').classList.contains('abierto')
+  && !['INPUT', 'SELECT'].includes(document.activeElement?.tagName) && ![...main.querySelectorAll('input')].some(x => x.value);
+async function buscarVersion() {
+  if (VERSION.startsWith('__') || document.hidden) return;
+  try { if (!hayNueva) { const { v } = await (await fetch('version.json', { cache: 'no-store' })).json(); if (v && v !== VERSION) hayNueva = v; } } catch { return; }
+  if (!hayNueva || !libre()) return;
+  try {
+    if (sessionStorage.getItem('figus-version') === hayNueva) return; // ya se intento con esta: no recargar en circulos
+    sessionStorage.setItem('figus-version', hayNueva); sessionStorage.setItem('figus-seccion', tab);
+  } catch { return; }
+  location.reload();
+}
+setInterval(buscarVersion, 30000);
+document.addEventListener('visibilitychange', buscarVersion);
+addEventListener('pageshow', e => { if (e.persisted) buscarVersion(); });
+
+empezar();
+}

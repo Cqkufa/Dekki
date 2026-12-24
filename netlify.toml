@@ -1,0 +1,3 @@
+[build]
+  command = "node armar.mjs"
+  publish = "dist"

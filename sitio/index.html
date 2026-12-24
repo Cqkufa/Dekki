@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dekki</title>
+<meta name="description" content="Tirá cartas de personajes de anime, series, pelis, juegos y música, completá álbumes y tradeá con otros jugadores.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,100..125,400..900;1,100..125,400..900&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="afuera">
+<header>
+  <h1>Dekki</h1>
+  <nav aria-label="Secciones">
+    <button data-tab="tirar">Tirar</button>
+    <button data-tab="coleccion">Colección</button>
+    <button data-tab="albumes">Álbumes</button>
+    <button data-tab="tienda">Tienda</button>
+    <button data-tab="tradeo">Tradeo</button>
+    <button data-tab="adivina">Juegos</button>
+  </nav>
+  <p id="saldo" aria-live="polite"></p>
+  <button id="menu" aria-label="Menú" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M3 7h20M3 13h20M3 19h20"/></svg></button>
+</header>
+<main id="main"></main>
+<dialog id="ficha" aria-label="Detalle de la carta"></dialog>
+<div id="aviso" role="status"></div>
+<script src="personajes.js"></script>
+<script src="juego.js"></script>
+</body>
+</html>
