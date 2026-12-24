@@ -642,4 +642,4 @@ button.llave{display:flex;align-items:center;justify-content:space-between;gap:1
 .llave i{flex:none;position:relative;width:54px;height:32px;border-radius:16px;background:#ffffff33;transition:background-color .28s}
 .llave i::after{content:'';position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
 .llave[aria-checked=true] i{background:#2fbf74}.llave[aria-checked=true] i::after{transform:translateX(22px)}
-.izq .acciones [data-do=avisos]{flex:1 0 100%}
+.izq .acciones [data-do=avisos]{grid-column:1/-1;flex:1 0 100%;width:auto}
