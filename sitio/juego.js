@@ -344,7 +344,7 @@ adivina() {
   if (juego === 'trivia') return verTrivia();
   if (juego === 'diaria') return verDiaria();
   if (juego === 'ruleta') return verRuleta();
-  const quedan = QUIZ_POR_DIA - E.quiz;
+  const quedan = Math.max(0, QUIZ_POR_DIA - E.quiz);
   if (!quiz && quedan > 0) return VOLVER + '<h2>¿Quién es?</h2><p class="nota">Buscando personaje…</p>';
   if (!quiz) return `${VOLVER}<h2>¿Quién es?</h2><div class="barra"></div><div class="vacio"><h3>Ya jugaste las ${QUIZ_POR_DIA} de hoy</h3><p>Mañana hay más.</p></div>`;
   const { p, ops, r } = quiz;
@@ -357,20 +357,28 @@ adivina() {
 // ---------- Juegos ----------
 const VOLVER = '<button class="claro" data-do="volverJuegos">Volver a los juegos</button>';
 const cobrable = ([k, n]) => !E.cobrados.includes(k) && (E.hecho[k] || 0) >= n;
+const LAMINAS = {
+  ruleta: '<circle cx="60" cy="48" r="39" fill="#1a0a2e"/><path d="M60 48L60.0 14.0A34 34 0 0 1 84.0 24.0Z" fill="#35246d"/><path d="M60 48L84.0 24.0A34 34 0 0 1 94.0 48.0Z" fill="#fff6e6"/><path d="M60 48L94.0 48.0A34 34 0 0 1 84.0 72.0Z" fill="#35246d"/><path d="M60 48L84.0 72.0A34 34 0 0 1 60.0 82.0Z" fill="#fff6e6"/><path d="M60 48L60.0 82.0A34 34 0 0 1 36.0 72.0Z" fill="#35246d"/><path d="M60 48L36.0 72.0A34 34 0 0 1 26.0 48.0Z" fill="#fff6e6"/><path d="M60 48L26.0 48.0A34 34 0 0 1 36.0 24.0Z" fill="#35246d"/><path d="M60 48L36.0 24.0A34 34 0 0 1 60.0 14.0Z" fill="#fff6e6"/><circle cx="60" cy="48" r="8" fill="#ffd66b" stroke="#1a0a2e" stroke-width="4"/><path d="M50 3h20L60 20z" fill="#ffd66b" stroke="#1a0a2e" stroke-width="4" stroke-linejoin="round"/>',
+  diaria: '<rect x="28" y="16" width="64" height="66" rx="9" fill="#fff6e6" stroke="#1a0a2e" stroke-width="4"/><path d="M28 36V25a9 9 0 0 1 9-9h46a9 9 0 0 1 9 9v11z" fill="#ff5a40" stroke="#1a0a2e" stroke-width="4"/><path d="M44 9v13M76 9v13" stroke="#1a0a2e" stroke-width="6" stroke-linecap="round"/><path d="M60.0 42.0L64.3 54.7L77.0 59.0L64.3 63.3L60.0 76.0L55.7 63.3L43.0 59.0L55.7 54.7Z" fill="#6a4be0"/>',
+  trivia: '<rect x="22" y="10" width="76" height="20" rx="10" fill="#fff6e6" stroke="#1a0a2e" stroke-width="4"/><rect x="22" y="38" width="76" height="20" rx="10" fill="#ffd66b" stroke="#1a0a2e" stroke-width="4"/><rect x="22" y="66" width="76" height="20" rx="10" fill="#fff6e6" stroke="#1a0a2e" stroke-width="4"/><path d="M34 20h34M34 76h26M34 48h22" stroke="#1a0a2e" stroke-width="5" stroke-linecap="round"/><path d="M76 48l5 5 9-10" fill="none" stroke="#1a0a2e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+  quien: '<g transform="rotate(-6 60 48)"><rect x="32" y="8" width="56" height="80" rx="9" fill="#fff6e6" stroke="#1a0a2e" stroke-width="4"/><rect x="39" y="15" width="42" height="50" rx="4" fill="#35246d"/><path d="M43 65c0-14 8-17 17-17s17 3 17 17z" fill="#8f7be8"/><circle cx="60" cy="36" r="12" fill="#8f7be8"/><path d="M46 76h28" stroke="#1a0a2e" stroke-width="5" stroke-linecap="round"/></g><circle cx="88" cy="24" r="14" fill="#ffd66b" stroke="#1a0a2e" stroke-width="4"/><path d="M84 21a4 4 0 1 1 5.500 3.700c-1.200.5-1.500 1.200-1.500 2.500M88 31v.1" fill="none" stroke="#1a0a2e" stroke-width="3.500" stroke-linecap="round"/>',
+  mayor: '<g transform="rotate(-8 38 52)"><rect x="18" y="26" width="40" height="56" rx="8" fill="#fff6e6" stroke="#1a0a2e" stroke-width="4"/><path d="M38 41v25M30 58l8 8 8-8" fill="none" stroke="#6a4be0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="rotate(7 80 42)"><rect x="57" y="9" width="46" height="66" rx="8" fill="#ffd66b" stroke="#1a0a2e" stroke-width="4"/><path d="M80 57V27M70 37l10-10 10 10" fill="none" stroke="#1a0a2e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>',
+  memo: '<rect x="25" y="7" width="32" height="38" rx="7" fill="#fff6e6" stroke="#1a0a2e" stroke-width="4"/><path d="M41.0 15.0L43.8 23.2L52.0 26.0L43.8 28.8L41.0 37.0L38.2 28.8L30.0 26.0L38.2 23.2Z" fill="#ff5a40"/><rect x="63" y="7" width="32" height="38" rx="7" fill="#35246d" stroke="#1a0a2e" stroke-width="4"/><path d="M79.0 15.0L81.8 23.2L90.0 26.0L81.8 28.8L79.0 37.0L76.2 28.8L68.0 26.0L76.2 23.2Z" fill="#6f59c4"/><rect x="25" y="51" width="32" height="38" rx="7" fill="#35246d" stroke="#1a0a2e" stroke-width="4"/><path d="M41.0 59.0L43.8 67.2L52.0 70.0L43.8 72.8L41.0 81.0L38.2 72.8L30.0 70.0L38.2 67.2Z" fill="#6f59c4"/><rect x="63" y="51" width="32" height="38" rx="7" fill="#fff6e6" stroke="#1a0a2e" stroke-width="4"/><path d="M79.0 59.0L81.8 67.2L90.0 70.0L81.8 72.8L79.0 81.0L76.2 72.8L68.0 70.0L76.2 67.2Z" fill="#ff5a40"/>'
+};
 function hubJuegos() {
   const { mayor, memo, trivia, diaria, ruleta, ganadas = 0 } = E.juegos, quedan = QUIZ_POR_DIA - E.quiz;
-  const ficha = (k, n, d, estado, listo) => `<button class="jueguito" data-do="jugarA" data-k="${k}"><span class="ico" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#ffd66b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${{ quien: 'M11 11a5 5 0 1 1 7 5c-2 1-2 2-2 4M16 26v.1', mayor: 'M9 27V7M4 12l5-5 5 5M23 5v20M18 20l5 5 5-5', memo: 'M5 5h9v9H5zM18 5h9v9h-9zM5 18h9v9H5zM18 18h9v9h-9z', trivia: 'M5 8h.1M11 8h16M5 16h.1M11 16h16M5 24h.1M11 24h10', diaria: 'M6 8h20v18H6zM6 14h20M11 4v6M21 4v6M16 18v4', ruleta: 'M16 4a12 12 0 1 0 0 24a12 12 0 1 0 0-24M16 4v24M4 16h24M7.500 7.500l17 17M24.500 7.500l-17 17' }[k]}"/></svg></span><h3>${n}</h3><span>${d}</span><small>${listo ? 'Listo por hoy' : estado}</small></button>`;
+  const ficha = (k, n, d, estado, listo) => `<button class="jueguito j-${k} ${listo ? 'listo' : ''}" data-do="jugarA" data-k="${k}"><span class="lamina" aria-hidden="true"><svg viewBox="0 0 120 96">${LAMINAS[k]}</svg></span><span class="texto"><h3>${n}</h3><span>${d}</span><small>${listo ? 'Listo por hoy' : estado}</small></span></button>`;
   return `<h2>Juegos</h2><p class="nota">${ganadas < TOPE_EXTRA ? `Ganaste ${ganadas} de ${TOPE_EXTRA} tiradas extra. Se renueva a medianoche.` : `¡Ganaste las ${TOPE_EXTRA} tiradas extra de hoy! Hasta medianoche, los premios son en plata.`}</p>
   <section class="panel"><h3>Retos de hoy</h3><div class="retos">${E.retos.map(([k, n]) => { const v = Math.min(n, E.hecho[k] || 0), ya = E.cobrados.includes(k);
     return `<div><span><b>${RETOS[k]?.(n) || k}</b><small>${v} de ${n}</small><span class="progreso"><i style="width:${v / n * 100}%"></i></span></span><button class="rojo" data-do="cobrarReto" data-k="${k}" ${cobrable([k, n]) ? '' : 'disabled'}>${ya ? 'Cobrado' : '+1 tirada'}</button></div>`; }).join('')}</div>
   <p class="nota">Cobrá los tres y te llevás ${plata(PREMIO_RETOS)} más.</p></section>
   <div class="jueguitos">
-  ${ficha('ruleta', 'Ruleta', 'Un giro gratis por día. Hasta 3 tiradas.', 'Girala', ruleta)}
-  ${ficha('diaria', 'Carta del día', `Adiviná el personaje en ${INTENTOS} intentos. Es el mismo para todos.`, diaria ? `Intento ${diaria.v.length + 1} de ${INTENTOS}` : 'Sin empezar', diaria?.fin)}
-  ${ficha('trivia', 'Trivia', 'Cinco preguntas. Con 3 bien ganás una tirada; con 5, dos.', trivia ? `Pregunta ${trivia.i + 1} de 5` : 'Sin empezar', trivia?.fin)}
+  ${ficha('ruleta', 'Ruleta', 'Un giro gratis por día. Hasta 3 tiradas.', 'Girar', ruleta)}
+  ${ficha('diaria', 'Carta del día', `Adiviná el personaje en ${INTENTOS} intentos.`, diaria ? `Intento ${diaria.v.length + 1} de ${INTENTOS}` : 'Jugar', diaria?.fin)}
+  ${ficha('trivia', 'Trivia', 'Cinco preguntas. Con 3 bien ganás una tirada; con 5, dos.', trivia ? `Pregunta ${trivia.i + 1} de 5` : 'Jugar', trivia?.fin)}
   ${ficha('quien', '¿Quién es?', `Foto borrosa, cuatro nombres. ${plata(PREMIO_QUIZ)} por acierto.`, `Te quedan ${quedan}`, !quedan)}
-  ${ficha('mayor', '¿Cuál vale más?', `${plata(PREMIO_MAYOR)} por acierto y una tirada a los 5 y a los ${TOPE_MAYOR}. Si errás, se termina.`, mayor ? `Llevás ${mayor.n}` : 'Un intento por día', mayor?.fin)}
-  ${ficha('memo', 'Memotest', `Encontrá los 6 pares en ${TURNOS_MEMO} turnos y ganás una tirada y ${plata(PREMIO_MEMO)}.`, memo ? `Turno ${memo.v + 1} de ${TURNOS_MEMO}` : 'Un intento por día', memo?.fin)}</div>`;
+  ${ficha('mayor', '¿Cuál vale más?', `${plata(PREMIO_MAYOR)} por acierto y una tirada a los 5 y a los ${TOPE_MAYOR}. Si errás, se termina.`, mayor ? `Llevás ${mayor.n}` : 'Jugar', mayor?.fin)}
+  ${ficha('memo', 'Memotest', `Encontrá los 6 pares en ${TURNOS_MEMO} turnos y ganás una tirada y ${plata(PREMIO_MEMO)}.`, memo ? `Turno ${memo.v + 1} de ${TURNOS_MEMO}` : 'Jugar', memo?.fin)}</div>`;
 }
 // "Ganaste 2 tiradas y $60". Pasado el tope del dia, las que sobran se pagan en plata
 function premio(n, dado = n, extra = 0) {
