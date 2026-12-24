@@ -1,6 +1,6 @@
 {
 // ---------- Ajustes del juego. Ojo: manda el servidor (servidor/juego.sql); si cambias un numero aca, cambialo tambien alla ----------
-const TIRADAS_POR_DIA = 10;
+const TIRADAS = 10, CADA = 8; // tiradas gratis y cada cuantas horas vuelven
 const RAREZAS = ['Común', 'Rara', 'Épica', 'Legendaria', 'Mítica'];
 const PROB = [.60, .25, .105, .04, .005];
 const GARANTIA = 50;        // tiradas sin legendaria hasta que sale una asegurada
@@ -139,12 +139,14 @@ function jugar(accion, d = {}) {
 }
 function aplicar(o, accion) {
   Object.assign(E, o.E); tradeos = o.tradeos;
+  E.vuelve = o.E.vuelve ? Date.now() + o.E.vuelve * 1000 : 0; // el servidor manda los segundos que faltan
   if (o.todo) E.cartas = o.cartas; else for (const [id, c] of Object.entries(o.cartas)) c ? E.cartas[id] = c : delete E.cartas[id];
   E.hoy = E.hoy.filter(x => porId.has(x.id)); E.deseos = E.deseos.filter(id => porId.has(id));
   if (!['pulso', 'jugadores', 'mirar'].includes(accion)) deshacer = false;
-  if (o.bono) avisar(`Regalo de hoy: ${TIRADAS_POR_DIA} tiradas y ${plata(o.bono)}.`);
+  if (o.bono) avisar(`Regalo de hoy: ${plata(o.bono)}${o.renovo ? ` y ${TIRADAS} tiradas` : ''}.`);
+  else if (o.renovo) avisar(`¡Volvieron tus ${TIRADAS} tiradas!`);
   for (const a of o.avisos || []) avisar(a.estado === 'aceptado' ? `¡${a.con} aceptó tu tradeo! Ya tenés ${a.cartas.map(([id]) => porId.get(id)?.n).join(', ')}.` : `${a.con} no quiso el tradeo. Tus cartas volvieron.`);
-  if (o.bono || o.avisos) o.novedad = true;
+  if (o.bono || o.avisos || o.renovo) o.novedad = true;
 }
 
 const MAX_TRADEO = 6;
@@ -228,11 +230,15 @@ const buscador = (id, texto, selects, puestos) => `<div class="barra buscador"><
   <button class="claro filtro" data-do="filtros" aria-expanded="${conFiltros}" aria-label="Filtros${puestos ? `, ${puestos} puestos` : ''}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>${puestos ? `<span>${puestos}</span>` : ''}</button></div>
   ${conFiltros ? `<div class="selects">${selects}${puestos ? '<button class="claro" data-do="limpiar">Limpiar</button>' : ''}</div>` : ''}`;
 
+function cuantoFalta() {
+  const m = Math.max(1, Math.ceil((E.vuelve - Date.now()) / 60000)), h = Math.floor(m / 60);
+  return [h && h + ' h', m % 60 && m % 60 + ' min'].filter(Boolean).join(' ');
+}
 const vistas = {
 tirar() {
   const n = E.gratis + E.extra, p = ultima && porId.get(ultima.id);
   const izq = `<div class="izq"><p class="cuenta">${n}</p><h2>${n === 1 ? 'tirada te queda' : 'tiradas te quedan'}</h2>
-    ${n ? '' : `<p class="nota">Mañana tenés ${TIRADAS_POR_DIA} más.</p>`}
+    ${E.vuelve ? `<p class="nota">Se renuevan en <b id="vuelve">${cuantoFalta()}</b></p>` : ''}
     <div class="acciones">${!n ? '<button class="rojo" data-tab="adivina">Ganar tiradas</button><button class="claro" data-tab="tienda">Comprar</button>' : `<button class="rojo" data-do="tirar">Tirar una</button>
     <button class="claro" data-do="tirarTodas" ${n > 1 ? '' : 'disabled'}>${Math.min(n, 10) > 1 ? Math.min(n, 10) : 'Varias'} juntas</button>`}</div>
     <div class="medidor">Legendaria asegurada en ${GARANTIA - E.sin}<div><i style="width:${E.sin / GARANTIA * 100}%"></i></div></div></div>`;
@@ -381,7 +387,7 @@ const portada = () => `<section class="entrada"><div>${olvido ? `<h2>Recuperá t
   ${campoClave('Contraseña nueva', true)}
   <button class="rojo">Cambiar contraseña</button></form>
   <button class="claro" data-do="olvide">Volver</button>` : `<h2>${alta ? 'Creá tu cuenta' : 'Entrá a tu colección'}</h2>
-  <p>${TIRADAS_POR_DIA} tiradas por día y tradeos con otros jugadores.</p>
+  <p>${TIRADAS} tiradas cada ${CADA} horas y tradeos con otros jugadores.</p>
   <form id="cuenta">${campoUsuario}${campoClave('Contraseña', alta)}
   <button class="rojo">${alta ? 'Crear cuenta' : 'Entrar'}</button></form>
   ${alta ? '' : '<button class="enlace" data-do="olvide">Me olvidé la contraseña</button>'}
@@ -736,7 +742,9 @@ async function empezar() {
 // Cada tanto pregunta si llegaron ofertas o respuestas; en Tradeo, mas seguido
 let ultimoPulso = 0;
 async function pulso(accion = 'pulso') {
-  if (document.hidden || !E.nombre || ocupado || Date.now() - ultimoPulso < (tab === 'tradeo' ? 4000 : 20000)) return;
+  const reloj = $('#vuelve'); if (reloj && E.vuelve && reloj.textContent !== cuantoFalta()) reloj.textContent = cuantoFalta();
+  const toca = E.vuelve && Date.now() > E.vuelve + 1000; // ya se renovaron las tiradas
+  if (document.hidden || !E.nombre || ocupado || Date.now() - ultimoPulso < (toca || tab === 'tradeo' ? 4000 : 20000)) return;
   ultimoPulso = Date.now();
   const antes = JSON.stringify(tradeos.map(o => o.id));
   try {
