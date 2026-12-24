@@ -218,6 +218,12 @@ function mini(id, h, accion, i = '', n = 0, quien = 'tenés') {
 }
 const opc = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${k}" ${k === String(v) ? 'selected' : ''}>${t}</option>`).join('');
 
+// Buscador con los filtros guardados detras de un boton; el numero dice cuantos hay puestos
+let conFiltros = false;
+const buscador = (id, texto, selects, puestos) => `<div class="barra buscador"><input id="${id}" type="search" placeholder="${texto}" aria-label="${texto}" value="${esc(F[id])}">
+  <button class="claro filtro" data-do="filtros" aria-expanded="${conFiltros}" aria-label="Filtros${puestos ? `, ${puestos} puestos` : ''}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>${puestos ? `<span>${puestos}</span>` : ''}</button></div>
+  ${conFiltros ? `<div class="selects">${selects}${puestos ? '<button class="claro" data-do="limpiar">Limpiar</button>' : ''}</div>` : ''}`;
+
 const vistas = {
 tirar() {
   const n = E.gratis + E.extra, p = ultima && porId.get(ultima.id);
@@ -248,12 +254,11 @@ coleccion() {
   const subibles = ids.filter(id => puedeSubir(porId.get(id), C[id]));
   const rep = ids.reduce((s, id) => { const x = Math.max(0, C[id].n - 1); return { n: s.n + x, v: s.v + x * porId.get(id).v }; }, { n: 0, v: 0 });
   return `<h2 class="valor"><small>Tu colección vale</small>${plata(valorTotal())}</h2>
-  <div class="barra"><input id="q" type="search" placeholder="Buscar personaje o serie" aria-label="Buscar" value="${esc(F.q)}">
-  <select id="cat" aria-label="Categoría">${opc({ '': 'Todo', ...CATS }, F.cat)}</select>
-  <select id="r" aria-label="Rareza"><option value="">Toda rareza</option>${opc({ ...RAREZAS }, F.r)}</select>
-  <select id="ord" aria-label="Orden">${opc({ nuevo: 'Últimas', valor: 'Más valiosas', rep: 'Más repetidas', nombre: 'Por nombre' }, F.ord)}</select>
-  ${subibles.length ? `<button class="rojo" data-do="subirTodas">Subir de rango ${subibles.length === 1 ? '1 carta' : subibles.length + ' cartas'}</button>` : ''}
-  <button data-do="venderRep" ${rep.n ? '' : 'disabled'}>${rep.n ? `Vender ${rep.n} repetidas (${plata(rep.v)})` : 'Sin repetidas'}</button></div>
+  ${buscador('q', 'Buscar personaje o serie', `<select id="cat" aria-label="Categoría">${opc({ '': 'Todo', ...CATS }, F.cat)}</select>
+      <select id="r" aria-label="Rareza"><option value="">Toda rareza</option>${opc({ ...RAREZAS }, F.r)}</select>
+      <select id="ord" aria-label="Orden">${opc({ nuevo: 'Más nuevas', valor: 'Más valiosas', rep: 'Más repetidas', nombre: 'Por nombre' }, F.ord)}</select>`, (F.cat !== '') + (F.r !== '') + (F.ord !== 'nuevo'))}
+      ${subibles.length || rep.n ? `<div class="barra acciones-coleccion">${subibles.length ? `<button class="rojo" data-do="subirTodas">Subir de rango ${subibles.length === 1 ? '1 carta' : subibles.length + ' cartas'}</button>` : ''}
+      ${rep.n ? `<button data-do="venderRep">Vender ${rep.n === 1 ? '1 repetida' : rep.n + ' repetidas'} (${plata(rep.v)})</button>` : ''}</div>` : ''}
   ${l.length ? `<div class="grilla">${l.slice(0, mostrar).map(p => carta(p, { h: C[p.id].h > 0, izq: puedeSubir(p, C[p.id]) ? '¡Subila!' : C[p.id].h ? 'Holo' : '', chapa: tengo(p.id) > 1 ? '×' + tengo(p.id) : '' })).join('')}</div>` : '<div class="vacio"><h3>Ninguna carta coincide</h3></div>'}
   ${l.length > mostrar ? '<button class="mas" data-do="mas">Ver más</button>' : ''}`;
 },
@@ -270,8 +275,8 @@ albumes() {
   const q = sinTilde(F.qa);
   const l = [...albumes.values()].filter(a => (!F.cata || a.c === F.cata) && (!q || sinTilde(a.n).includes(q) || a.ps.some(p => sinTilde(p.n).includes(q))))
     .map(a => ({ a, t: a.ps.filter(p => tengo(p.id)).length })).sort((x, y) => y.t / y.a.ps.length - x.t / x.a.ps.length || y.a.ps[0].v - x.a.ps[0].v);
-  return `<h2>Álbumes</h2><p class="nota">Completá una serie y cobrás el premio. Deseados: ${E.deseos.length ? E.deseos.map(id => esc(porId.get(id).n)).join(', ') : `ninguno, podés elegir ${MAX_DESEOS}`}.</p>
-  <div class="barra"><input id="qa" type="search" placeholder="Buscar serie o personaje" aria-label="Buscar álbum" value="${esc(F.qa)}"><select id="cata" aria-label="Categoría">${opc({ '': 'Todo', ...CATS }, F.cata)}</select></div>
+  return `<h2>Álbumes</h2>
+  ${buscador('qa', 'Buscar serie o personaje', `<select id="cata" aria-label="Categoría">${opc({ '': 'Todo', ...CATS }, F.cata)}</select>`, +(F.cata !== ''))}
   ${l.length ? `<div class="lista">${l.slice(0, mostrar).map(({ a, t }) => `<button class="album" data-do="album" data-k="${esc(a.k)}">${foto(a.ps[0])}<span><h3>${esc(a.n)}</h3>${t} de ${a.ps.length}${E.premios.includes(a.k) ? ', completo' : ''}<span class="progreso" style="display:block"><i style="width:${t / a.ps.length * 100}%"></i></span></span></button>`).join('')}</div>` : '<div class="vacio"><h3>Ningún álbum coincide</h3></div>'}
   ${l.length > mostrar ? '<button class="mas" data-do="mas">Ver más</button>' : ''}`;
 },
@@ -408,7 +413,7 @@ function explotar(el, r) {
   if (r === 4) {
     const f = document.createElement('div'); f.className = 'flash'; f.style.background = '#fff'; capa.append(f);
     f.animate([{ opacity: .75 }, { opacity: 0 }], { duration: 600 }).finished.finally(() => f.remove());
-    main.animate([0, -9, 8, -6, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 380 });
+    main.querySelector('.centro,.grilla')?.animate([0, -9, 8, -6, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 380 });
   }
 }
 function festejar() {
@@ -444,7 +449,7 @@ async function romper(s) {
 let viva = null;
 const soltar = () => { if (viva) { viva.classList.remove('viva'); viva.style.removeProperty('--mx'); viva.style.removeProperty('--my'); viva = null; } };
 document.addEventListener('pointermove', e => {
-  const c = quieto.matches ? null : e.target.closest?.('.carta:not(.falta),.sobre,.dorso:not(:disabled)');
+  const c = quieto.matches ? null : e.target.closest?.('.carta:not(.falta,.lomo),.sobre,.dorso:not(:disabled)');
   if (c !== viva) soltar();
   if (!c) return;
   // offsetWidth no cambia con la inclinacion, asi la carta no tiembla en los bordes
@@ -474,25 +479,67 @@ function subida(p, c) {
   return `<div class="subida r${a}"><span>${n - f} de ${n} repetidas para ${nombre}</span><div class="progreso"><i style="width:${(n - f) / n * 100}%"></i></div>
   <button class="rojo" data-do="subir" data-id="${p.id}" ${f ? 'disabled' : ''}>Subir a ${nombre}</button></div>`;
 }
-function abrirFicha(id) {
-  const p = porId.get(id), c = E.cartas[id], d = E.deseos.includes(id);
-  ficha.innerHTML = `<div class="det">${carta(p, { boton: false, h: c?.h > 0, falta: !c })}<div class="info">
-  
-  ${c ? `<p>Tenés ${c.n} ${c.n === 1 ? 'normal' : 'normales'}${c.h ? ` y ${c.h} holo` : ''}${c.s ? `. Era ${RAREZAS[p.r].toLowerCase()} y la subiste ${c.s === 1 ? 'una vez' : c.s + ' veces'}` : ''}.</p>
-  ${subida(p, c)}
-  <div class="acciones">${c.n ? `<button data-do="vender" data-id="${id}">Vender por ${plata(precio(id))}</button>` : ''}${c.h ? `<button data-do="vender" data-id="${id}" data-h="1">Vender holo por ${plata(precio(id, true))}</button>` : ''}
-</div>` : '<p>Todavía no la tenés.</p>'}
-  <button class="claro" data-do="desear" data-id="${id}" ${!d && E.deseos.length >= MAX_DESEOS ? 'disabled' : ''}>${d ? 'Quitar de deseadas' : E.deseos.length >= MAX_DESEOS ? `Ya tenés ${MAX_DESEOS} deseadas` : 'Marcar como deseada'}</button>
-  </div></div><button class="claro cerrar" data-do="cerrar">Cerrar</button>`;
-  if (!ficha.open) { ficha.tabIndex = -1; ficha.showModal(); ficha.focus(); } // sin esto el celular marca el boton de vender
+// La carta tocada crece desde su lugar y se da vuelta: atras estan los datos y las acciones
+let tocada = null, cerrando = false;
+const deDonde = id => tocada?.isConnected && tocada.dataset.id === id ? tocada : main.querySelector(`.carta[data-id="${CSS.escape(id)}"]`);
+function desdeSuLugar(el) { // transformacion que lleva la carta grande a donde esta la chica
+  const a = el?.getBoundingClientRect(), z = ficha.querySelector('.giro').getBoundingClientRect();
+  if (!a?.width || a.bottom < 0 || a.top > innerHeight) return { transform: 'translateY(40px) scale(.8)', opacity: 0 };
+  return { transform: `translate(${a.left + a.width / 2 - z.left - z.width / 2}px,${a.top + a.height / 2 - z.top - z.height / 2}px) scale(${a.width / z.width})` };
 }
+function darVuelta(atras = !ficha.querySelector('.hoja').classList.contains('girada')) {
+  ficha.querySelector('.hoja').classList.toggle('girada', atras);
+  ficha.querySelector('.frente').inert = atras;
+  ficha.querySelector('.atras').inert = !atras;
+}
+function abrirFicha(id, atras) {
+  const p = porId.get(id), c = E.cartas[id], d = E.deseos.includes(id), nueva = !ficha.open, lleno = !d && E.deseos.length >= MAX_DESEOS;
+  atras ??= nueva || ficha.querySelector('.hoja').classList.contains('girada');
+  const frente = carta(p, { boton: false, h: c?.h > 0, falta: !c });
+  ficha.innerHTML = `<div class="giro"><div class="hoja ${!nueva && atras ? 'girada' : ''}"><div class="cara frente">${frente}</div>
+    <div class="cara atras"><div class="carta lomo r${rango(p)} ${c?.h ? 'holo' : ''}"><div class="datos">
+    <p class="copias">${c ? `Tenés <b>${c.n}</b>${c.h ? ` y <b>${c.h}</b> holo` : ''}` : 'Todavía no la tenés'}</p>
+    ${c ? subida(p, c) : ''}
+    ${c?.n ? `<button data-do="vender" data-id="${id}">Vender por ${plata(precio(id))}</button>` : ''}
+    ${c?.h ? `<button data-do="vender" data-id="${id}" data-h="1">Vender holo por ${plata(precio(id, true))}</button>` : ''}
+    <button class="claro" data-do="desear" data-id="${id}" ${lleno ? 'disabled' : ''}>${d ? 'Quitar de deseadas' : lleno ? `Ya tenés ${MAX_DESEOS} deseadas` : 'Marcar como deseada'}</button>
+    </div></div></div></div></div>
+    <div class="bajo"><button class="claro" data-do="girar" aria-label="Dar vuelta la carta"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></button>
+    <button class="claro" data-do="cerrar" aria-label="Cerrar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+  if (!nueva) return darVuelta(atras);
+  cerrando = false;
+  ficha.tabIndex = -1; ficha.showModal(); ficha.focus(); // sin el foco en la ficha, el celular marca el boton de vender
+  if (!quieto.matches) {
+    ficha.querySelector('.giro').animate([desdeSuLugar(deDonde(id)), {}], { duration: 560, easing: 'cubic-bezier(.2,.9,.25,1)' });
+    ficha.offsetWidth; // asi el giro arranca de frente
+  }
+  darVuelta(atras);
+}
+async function cerrarFicha() {
+  if (!ficha.open || cerrando) return;
+  if (!quieto.matches) {
+    cerrando = true;
+    const id = ficha.querySelector('[data-id]')?.dataset.id;
+    darVuelta(false);
+    ficha.classList.add('yendose');
+    await ficha.querySelector('.giro').animate([{}, desdeSuLugar(id && deDonde(id))], { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.catch(() => {});
+    ficha.classList.remove('yendose');
+    cerrando = false;
+  }
+  ficha.close();
+}
+ficha.addEventListener('cancel', e => { e.preventDefault(); cerrarFicha(); }); // tecla Escape
+
 const hacer = {
-  async tirar() { const { res } = await jugar('tirar', { n: 1 }); ultima = res[0]; lote = loteDe = null; anim = true; },
+  async tirar() { const { res } = await jugar('tirar', { n: 1 }); ultima = res[0]; lote = loteDe = null; anim = true; scrollTo({ top: 0, behavior: 'smooth' }); },
   async tirarTodas() { const { res } = await jugar('tirar', { n: 10 }); lote = res; loteDe = null; ultima = null; anim = true; scrollTo(0, 0); },
   cerrarLote() { if (loteDe) tab = 'tienda'; lote = loteDe = null; scrollTo(0, 0); },
   filtrar({ k }) { filtro = k; },
+  filtros() { conFiltros = !conFiltros; },
+  limpiar() { Object.assign(F, tab === 'albumes' ? { cata: '' } : { cat: '', r: '', ord: 'nuevo' }); mostrar = 60; },
   ver(d) { abrirFicha(d.id); return false; },
-  cerrar() { ficha.close(); return false; },
+  cerrar() { cerrarFicha(); return false; },
+  girar() { darVuelta(); return false; },
   async vender({ id, h }) {
     const { res } = await jugar('vender', { id, h: h ? 1 : 0 });
     ficha.close(); deshacer = true; avisar(`Vendiste ${porId.get(id).n} por ${plata(res)}.`, true);
@@ -500,7 +547,7 @@ const hacer = {
   async venderRep() { const { res } = await jugar('venderRep'); deshacer = true; avisar(`Vendiste ${res.n} repetidas por ${plata(res.v)}.`, true); },
   async deshacer() { if (!deshacer) return; await jugar('deshacer'); avisar('Venta deshecha.'); },
   async subir({ id }) {
-    await jugar('subir', { id }); const p = porId.get(id); abrirFicha(id);
+    await jugar('subir', { id }); const p = porId.get(id); abrirFicha(id, false);
     const el = ficha.querySelector('.carta');
     if (!quieto.matches) { el.insertAdjacentHTML('beforeend', `<span class="reverso" aria-hidden="true">${reverso()}</span>`); el.classList.add('sale'); setTimeout(() => el.isConnected && explotar(el, Math.max(2, rango(p))), [0, 350, 350, 550, 1150][rango(p)]); }
   },
@@ -568,7 +615,7 @@ async function cargarTab() {
 }
 const fallo = e => { console.error(e); avisar(e.message); };
 // Microanimaciones: solo cuando algo cambia, para que no se repitan en cada pintada
-let vistaVista = '', filtroVisto = '', tiradasVistas = null, saldoVisto = null, turnoSaldo = 0;
+let vistaVista = '', filtroVisto = '', tiradasVistas = null, saldoVisto = null, filtrosVistos = false, turnoSaldo = 0;
 function aparecer(els, alto = 16, paso = 40) {
   [...els].slice(0, 12).forEach((el, i) => el.animate([{ opacity: 0, transform: `translateY(${alto}px)` }, {}], { duration: 420, delay: Math.min(i, 8) * paso, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
 }
@@ -581,9 +628,10 @@ function animarVista() {
       aparecer(lista, 26, 45);
       main.querySelectorAll('.progreso i,.medidor i').forEach(x => x.animate([{ transform: 'scaleX(0)', transformOrigin: 'left' }, { transform: 'scaleX(1)', transformOrigin: 'left' }], { duration: 800, delay: 180, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
     } else if (filtro !== filtroVisto) aparecer(lista, 26, 45);
+    if (conFiltros && !filtrosVistos) aparecer(main.querySelectorAll('.selects>*'), -10, 35);
     if (tiradasVistas !== null && n !== tiradasVistas) main.querySelector('.cuenta')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.28)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
   }
-  vistaVista = clave; filtroVisto = filtro; tiradasVistas = n;
+  vistaVista = clave; filtroVisto = filtro; tiradasVistas = n; filtrosVistos = conFiltros;
 }
 function mostrarSaldo(x) { // la plata sube o baja contando
   const el = $('#saldo'), de = el.textContent ? saldoVisto : null, turno = ++turnoSaldo;
@@ -628,16 +676,21 @@ async function pulso(accion = 'pulso') {
 setInterval(pulso, 1000);
 
 document.addEventListener('click', e => {
-  if (e.target === ficha) return ficha.close();
+  if (ficha.open && ficha.contains(e.target)) {
+    if (!e.target.closest('.hoja,.bajo')) return void cerrarFicha();
+    if (!e.target.closest('button')) return darVuelta();
+  }
   const abierto = $('header').classList.contains('abierto');
   if (e.target.closest('#menu')) return abrirMenu(!abierto);
-  if (abierto) { abrirMenu(false); if (!e.target.closest('nav [data-tab]')) return; }
+  if (abierto) { abrirMenu(false); if (!e.target.closest('header [data-tab]')) return; }
   const b = e.target.closest('[data-do],[data-tab]'); if (!b || b.disabled) return;
   if (b.dataset.tab) {
     if (ocupado) return;
-    tab = b.dataset.tab; album = juego = vuelta = null; if (quiz?.r) quiz = null; lote = loteDe = null; mostrar = 60; pintar(); scrollTo(0, 0);
+    if (b.closest('h1')) ultima = null; // el logo lleva al inicio, con el mazo listo
+    tab = b.dataset.tab; album = juego = vuelta = null; conFiltros = false; if (quiz?.r) quiz = null; lote = loteDe = null; mostrar = 60; pintar(); scrollTo(0, 0);
     return void cargarTab().then(() => tab === b.dataset.tab && ['tradeo', 'adivina'].includes(tab) && pintar(), fallo);
   }
+  if (b.dataset.do === 'ver') tocada = b;
   hacerlo(() => hacer[b.dataset.do](b.dataset));
 });
 let espera;
