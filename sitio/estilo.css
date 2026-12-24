@@ -393,14 +393,13 @@ main{overflow-x:clip}
 #ficha[open]{display:grid;place-content:center;justify-items:center;gap:18px}
 #ficha::backdrop{background:#0a0418e6;transition:opacity .3s}
 #ficha.yendose::backdrop{opacity:0}
-.giro{--ancho:min(320px,82vw,calc((100dvh - 120px)*.675));width:var(--ancho);aspect-ratio:5/7.4;perspective:1200px;position:relative;cursor:pointer}
-.hoja{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.3,1.15,.4,1)}
-.hoja.girada{transform:rotateY(180deg)}
-.cara{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;transition:visibility 0s .17s}
+.giro{--ancho:min(320px,82vw,calc((100dvh - 120px)*.675));width:var(--ancho);aspect-ratio:5/7.4;position:relative;cursor:pointer}
+.hoja{position:absolute;inset:0;will-change:transform}
+.cara{position:absolute;inset:0}
 .cara>.carta{height:100%;aspect-ratio:auto;padding:10px;border-radius:20px}
-.cara.atras{transform:rotateY(180deg);visibility:hidden}
-.hoja.girada .atras{visibility:visible}
-.hoja.girada .frente{visibility:hidden}
+/* la cara tapada queda transparente (no oculta) para que aparezca al instante */
+.atras,.ver-atras .frente{opacity:0;pointer-events:none}
+.ver-atras .atras{opacity:1;pointer-events:auto}
 .frente .carta b{font-size:24px;font-stretch:112%;font-weight:850;line-height:1.05}.frente .carta small{font-size:15px}
 .datos{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:12px;background:var(--panel);color:var(--tinta)}
 .datos button{flex:none;width:100%;padding:8px 10px}
@@ -430,3 +429,10 @@ h1 button{font:inherit;font-stretch:inherit;letter-spacing:inherit;color:inherit
 /* Tirar: los dos botones iguales */
 .mesa .izq .acciones{width:100%;max-width:420px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .mesa .izq .acciones button{min-height:56px;padding:8px 6px;font-size:clamp(16px,4.6vw,18px);font-weight:800;white-space:nowrap}
+/* Trama del reverso, en tonos de violeta */
+.datos{background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cpath d='M28 1L55 28 28 55 1 28z' fill='none' stroke='%2333256d' stroke-width='1.5'/%3E%3Cpath d='M28 12L44 28 28 44 12 28z' fill='%232b1c5e'/%3E%3Cpath d='M28 19l2.4 6.6 6.6 2.4-6.6 2.4L28 37l-2.4-6.6L19 28l6.6-2.4z' fill='%233b2b7b'/%3E%3Cg fill='%2335276f'%3E%3Ccircle r='3.5'/%3E%3Ccircle cx='56' r='3.5'/%3E%3Ccircle cy='56' r='3.5'/%3E%3Ccircle cx='56' cy='56' r='3.5'/%3E%3C/g%3E%3C/svg%3E") center/56px}
+.datos .subida{background:#30225f}
+.carta.ausente{opacity:0!important}
+.giro{will-change:transform}
+.frente .carta{transition:transform .25s}
+.frente .carta .chapa{top:16px;right:16px;font-size:17px;padding:3px 10px}.frente .carta .chapa.izq{right:auto;left:16px}

@@ -393,6 +393,7 @@ function pintar() {
   else if (accion && accion !== 'ver') main.querySelector(`[data-do="${accion}"]:not(:disabled)`)?.focus({ preventScroll: true });
   const tira = main.querySelector('.fichas'), puesta = tira?.querySelector('[aria-pressed=true]');
   if (puesta) tira.scrollLeft = puesta.offsetLeft - tira.offsetLeft - 28;
+  if (ficha.open && !cerrando) vaciarLugar(ficha.querySelector('[data-id]')?.dataset.id);
   animarVista();
   if (anim) festejar();
   anim = false;
@@ -463,11 +464,14 @@ document.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') sol
 document.addEventListener('pointercancel', soltar);
 // Sin puntero encima, la carta grande se balancea sola (en el celular tambien se ve el brillo)
 function balanceo(t) {
-  const c = quieto.matches ? null : ficha.open ? ficha.querySelector('.carta:not(.falta)') : main.querySelector('.centro .carta,.dorso:not(:disabled)');
+  const c = quieto.matches || moviendo ? null : ficha.open ? ficha.querySelector('.carta:not(.falta)') : main.querySelector('.centro .carta,.dorso:not(:disabled)');
   if (c && c !== viva) {
     c.classList.add('viva');
-    c.style.setProperty('--mx', (.5 + Math.sin(t / 1300) * .42).toFixed(3));
-    c.style.setProperty('--my', (.5 + Math.cos(t / 1700) * .32).toFixed(3));
+    // se acerca de a poco a donde tendria que estar: asi no salta al retomar
+    for (const [k, meta, inicio] of [['--mx', .5 + Math.sin(t / 1300) * .42, .5], ['--my', .5 + Math.cos(t / 1700) * .32, .5]]) {
+      const ahora = parseFloat(c.style.getPropertyValue(k)) || inicio;
+      c.style.setProperty(k, (ahora + (meta - ahora) * .06).toFixed(4));
+    }
   }
   requestAnimationFrame(balanceo);
 }
@@ -480,23 +484,41 @@ function subida(p, c) {
   <button class="rojo" data-do="subir" data-id="${p.id}" ${f ? 'disabled' : ''}>Subir a ${nombre}</button></div>`;
 }
 // La carta tocada crece desde su lugar y se da vuelta: atras estan los datos y las acciones
-let tocada = null, cerrando = false;
+let tocada = null, cerrando = false, moviendo = false, carteles = {};
 const deDonde = id => tocada?.isConnected && tocada.dataset.id === id ? tocada : main.querySelector(`.carta[data-id="${CSS.escape(id)}"]`);
+// Mientras la carta esta en grande, su lugar queda vacio: si no, se ve repetida
+function vaciarLugar(id) {
+  main.querySelectorAll('.carta.ausente').forEach(x => x.classList.remove('ausente'));
+  if (id) deDonde(id)?.classList.add('ausente');
+}
 function desdeSuLugar(el) { // transformacion que lleva la carta grande a donde esta la chica
   const a = el?.getBoundingClientRect(), z = ficha.querySelector('.giro').getBoundingClientRect();
   if (!a?.width || a.bottom < 0 || a.top > innerHeight) return { transform: 'translateY(40px) scale(.8)', opacity: 0 };
-  return { transform: `translate(${a.left + a.width / 2 - z.left - z.width / 2}px,${a.top + a.height / 2 - z.top - z.height / 2}px) scale(${a.width / z.width})` };
+  return { transform: `translate(${a.left + a.width / 2 - z.left - z.width / 2}px,${a.top + a.height / 2 - z.top - z.height / 2}px) scale(${el.offsetWidth / z.width})` };
 }
-function darVuelta(atras = !ficha.querySelector('.hoja').classList.contains('girada')) {
-  ficha.querySelector('.hoja').classList.toggle('girada', atras);
+// Gira hasta quedar de canto, cambia de cara y termina el giro. No usa dos caras en 3D: Safari muestra la de adelante espejada
+let turnoGiro = 0;
+async function darVuelta(atras = !ficha.querySelector('.hoja').classList.contains('girada'), rapido) {
+  const hoja = ficha.querySelector('.hoja'), estaba = hoja.classList.contains('girada'), turno = ++turnoGiro;
+  hoja.classList.toggle('girada', atras);
   ficha.querySelector('.frente').inert = atras;
   ficha.querySelector('.atras').inert = !atras;
+  hoja.getAnimations().forEach(a => a.cancel());
+  if (atras === estaba || quieto.matches) return void hoja.classList.toggle('ver-atras', atras);
+  const s = atras ? 1 : -1, en = (a, b, duration, easing) => hoja.animate([a, b].map(x => ({ transform: `perspective(1200px) rotateY(${x}deg)` })), { duration, easing, fill: 'forwards' });
+  try { await en(0, 90 * s, rapido ? 130 : 190, 'cubic-bezier(.5,0,.9,.6)').finished; } catch { return; }
+  if (turno !== turnoGiro) return;
+  hoja.classList.toggle('ver-atras', atras);
+  const fin = en(-90 * s, 0, rapido ? 220 : 340, 'cubic-bezier(.15,.7,.3,1)');
+  fin.finished.then(() => hoja.getAnimations().forEach(a => a.cancel()), () => {});
 }
 function abrirFicha(id, atras) {
   const p = porId.get(id), c = E.cartas[id], d = E.deseos.includes(id), nueva = !ficha.open, lleno = !d && E.deseos.length >= MAX_DESEOS;
   atras ??= nueva || ficha.querySelector('.hoja').classList.contains('girada');
-  const frente = carta(p, { boton: false, h: c?.h > 0, falta: !c });
-  ficha.innerHTML = `<div class="giro"><div class="hoja ${!nueva && atras ? 'girada' : ''}"><div class="cara frente">${frente}</div>
+  const lugar = nueva && deDonde(id), cartel = x => lugar?.querySelector(x)?.textContent || '';
+  if (nueva) carteles = { chapa: cartel('.chapa:not(.izq)'), izq: cartel('.chapa.izq') }; // "Nueva", "×3": viajan con la carta
+  const frente = carta(p, { boton: false, h: c?.h > 0, falta: !c, ...carteles }).replace('loading="lazy"', 'decoding="sync"');
+  ficha.innerHTML = `<div class="giro"><div class="hoja ${!nueva && atras ? 'girada ver-atras' : ''}"><div class="cara frente">${frente}</div>
     <div class="cara atras"><div class="carta lomo r${rango(p)} ${c?.h ? 'holo' : ''}"><div class="datos">
     <p class="copias">${c ? `Tenés <b>${c.n}</b>${c.h ? ` y <b>${c.h}</b> holo` : ''}` : 'Todavía no la tenés'}</p>
     ${c ? subida(p, c) : ''}
@@ -508,26 +530,32 @@ function abrirFicha(id, atras) {
     <button class="claro" data-do="cerrar" aria-label="Cerrar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
   if (!nueva) return darVuelta(atras);
   cerrando = false;
+  vaciarLugar(id);
   ficha.tabIndex = -1; ficha.showModal(); ficha.focus(); // sin el foco en la ficha, el celular marca el boton de vender
   if (!quieto.matches) {
-    ficha.querySelector('.giro').animate([desdeSuLugar(deDonde(id)), {}], { duration: 560, easing: 'cubic-bezier(.2,.9,.25,1)' });
-    ficha.offsetWidth; // asi el giro arranca de frente
+    moviendo = true;
+    const sale = ficha.querySelector('.giro').animate([desdeSuLugar(lugar), {}], { duration: 540, easing: 'cubic-bezier(.25,.8,.3,1)' });
+    sale.finished.catch(() => {}).then(() => { moviendo = false; });
   }
   darVuelta(atras);
 }
 async function cerrarFicha() {
   if (!ficha.open || cerrando) return;
   if (!quieto.matches) {
-    cerrando = true;
-    const id = ficha.querySelector('[data-id]')?.dataset.id;
-    darVuelta(false);
+    cerrando = moviendo = true;
+    const id = ficha.querySelector('[data-id]')?.dataset.id, giro = ficha.querySelector('.giro'), lugar = id && deDonde(id);
+    ficha.querySelector('.frente .carta').classList.remove('viva');
+    darVuelta(false, true);
     ficha.classList.add('yendose');
-    await ficha.querySelector('.giro').animate([{}, desdeSuLugar(id && deDonde(id))], { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.catch(() => {});
+    await giro.animate([{}, desdeSuLugar(lugar)], { duration: 400, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' }).finished.catch(() => {});
+    vaciarLugar(); // aparece la de abajo y la grande se funde encima, asi no hay salto
+    await giro.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: 'forwards' }).finished.catch(() => {});
     ficha.classList.remove('yendose');
-    cerrando = false;
+    cerrando = moviendo = false;
   }
   ficha.close();
 }
+ficha.addEventListener('close', () => vaciarLugar());
 ficha.addEventListener('cancel', e => { e.preventDefault(); cerrarFicha(); }); // tecla Escape
 
 const hacer = {
@@ -547,7 +575,7 @@ const hacer = {
   async venderRep() { const { res } = await jugar('venderRep'); deshacer = true; avisar(`Vendiste ${res.n} repetidas por ${plata(res.v)}.`, true); },
   async deshacer() { if (!deshacer) return; await jugar('deshacer'); avisar('Venta deshecha.'); },
   async subir({ id }) {
-    await jugar('subir', { id }); const p = porId.get(id); abrirFicha(id, false);
+    await jugar('subir', { id }); const p = porId.get(id); carteles = {}; abrirFicha(id, false);
     const el = ficha.querySelector('.carta');
     if (!quieto.matches) { el.insertAdjacentHTML('beforeend', `<span class="reverso" aria-hidden="true">${reverso()}</span>`); el.classList.add('sale'); setTimeout(() => el.isConnected && explotar(el, Math.max(2, rango(p))), [0, 350, 350, 550, 1150][rango(p)]); }
   },
