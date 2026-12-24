@@ -502,7 +502,7 @@ const dentro = (b, x, y, m = 0) => x >= b.left - m && x <= b.right + m && y >= b
 const soltar = () => { viva = lugar = puntero = null; };
 document.addEventListener('pointermove', e => {
   if (quieto.matches || moviendo) return soltar();
-  const x = e.clientX, y = e.clientY, c = e.target.closest?.(MOVIBLES) || e.target.closest?.('.cara.frente')?.querySelector(MOVIBLES) || null;
+  const x = e.clientX, y = e.clientY, c = e.target.closest?.(MOVIBLES) || e.target.closest?.('.cara')?.querySelector('.carta:not(.falta)') || null;
   if (viva && !viva.isConnected) soltar();
   if (viva) lugar ||= medir(viva);
   // sigue siendo la misma mientras el puntero este en su lugar, o apenas afuera si no hay otra abajo
@@ -518,10 +518,13 @@ document.addEventListener('pointercancel', soltar);
 let cuadro = 0;
 function balanceo(t) {
   const dt = Math.min(34, t - cuadro); cuadro = t;
-  const grande = quieto.matches || moviendo ? null : ficha.open ? ficha.querySelector('.carta:not(.falta)') : main.querySelector('.centro .carta,.dorso:not(:disabled)');
+  const cara = ficha.open && ficha.querySelector(ficha.querySelector('.ver-atras') ? '.lomo' : '.frente .carta:not(.falta)');
+  if (viva && ficha.open && viva !== cara) { viva = cara; lugar = null; if (!cara) puntero = null; } // se dio vuelta: sigue la otra cara
+  const grande = quieto.matches || moviendo ? null : ficha.open ? cara : main.querySelector('.centro .carta,.dorso:not(:disabled)');
   for (const c of [viva, grande]) if (c && !enMovimiento.has(c)) {
     const e = getComputedStyle(c), mx = parseFloat(e.getPropertyValue('--mx')) || .3, my = parseFloat(e.getPropertyValue('--my')) || .2;
-    enMovimiento.set(c, { mx, my, al: 0, base: [mx, my] });
+    const antes = c === cara && [...enMovimiento].find(([v]) => !v.isConnected && v.matches('.lomo') === c.matches('.lomo'))?.[1]; // la ficha se redibujo: sigue desde donde estaba
+    enMovimiento.set(c, antes ? { ...antes } : { mx, my, al: 0, base: [mx, my] });
   }
   for (const [c, m] of enMovimiento) {
     if (!c.isConnected) { enMovimiento.delete(c); continue; }
@@ -580,6 +583,9 @@ async function darVuelta(atras = !ficha.querySelector('.hoja').classList.contain
   const fin = en(-90 * s, 0, rapido ? 220 : 340, 'cubic-bezier(.15,.7,.3,1)');
   fin.finished.then(() => hoja.getAnimations().forEach(a => a.cancel()), () => {});
 }
+// Cada carta tiene su contracara: el diseño sale del id, asi le toca al azar pero siempre el mismo
+const TRAMAS = 8;
+function trama(id) { let h = 7; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 0x5bd1e995) >>> 0; return ((h ^ h >>> 13) >>> 0) % TRAMAS; }
 function abrirFicha(id, atras) {
   const p = porId.get(id), c = E.cartas[id], d = E.deseos.includes(id), nueva = !ficha.open, lleno = !d && E.deseos.length >= MAX_DESEOS;
   atras ??= nueva || ficha.querySelector('.hoja').classList.contains('girada');
@@ -587,7 +593,7 @@ function abrirFicha(id, atras) {
   if (nueva) carteles = { chapa: cartel('.chapa:not(.izq)'), izq: cartel('.chapa.izq') }; // "Nueva", "×3": viajan con la carta
   const frente = carta(p, { boton: false, h: c?.h > 0, falta: !c, ...carteles }).replace('loading="lazy"', 'decoding="sync"');
   ficha.innerHTML = `<div class="giro"><div class="hoja ${!nueva && atras ? 'girada ver-atras' : ''}"><div class="cara frente">${frente}</div>
-    <div class="cara atras"><div class="carta lomo r${rango(p)} ${c?.h ? 'holo' : ''}"><div class="datos">
+    <div class="cara atras"><div class="carta lomo r${rango(p)} ${c?.h ? 'holo' : ''}"><div class="datos trama${trama(id)}">
     <p class="copias">${c ? `Tenés <b>${c.n}</b>${c.h ? ` y <b>${c.h}</b> holo` : ''}` : 'Todavía no la tenés'}</p>
     ${c ? subida(p, c) : ''}
     ${c?.n ? `<button data-do="vender" data-id="${id}">Vender por ${plata(precio(id))}</button>` : ''}
@@ -612,7 +618,7 @@ async function cerrarFicha() {
   if (!quieto.matches) {
     cerrando = moviendo = true;
     const id = ficha.querySelector('[data-id]')?.dataset.id, giro = ficha.querySelector('.giro'), lugar = id && deDonde(id);
-    ficha.querySelector('.frente .carta').classList.remove('viva');
+    ficha.querySelectorAll('.cara>.carta').forEach(c => c.classList.remove('viva'));
     darVuelta(false, true);
     ficha.classList.add('yendose');
     await giro.animate([{}, desdeSuLugar(lugar)], { duration: 400, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' }).finished.catch(() => {});
