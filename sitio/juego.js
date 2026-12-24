@@ -238,9 +238,11 @@ const opc = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${k}" ${
 
 // Buscador con los filtros guardados detras de un boton; el numero dice cuantos hay puestos
 let conFiltros = false;
-const buscador = (id, texto, selects, puestos) => `<div class="barra buscador"><input id="${id}" type="search" placeholder="${texto}" aria-label="${texto}" value="${esc(F[id])}">
+// Una tira de opciones a la vista: tocar la elegida la saca
+const tira = (nombre, k, ops) => `<div class="tira" role="group" aria-label="${nombre}"><h4>${nombre}</h4><div>${ops.map(([v, t, c]) => `<button class="opcion" data-do="elegirFiltro" data-k="${k}" data-n="${v}" aria-pressed="${String(F[k]) === String(v)}" ${c ? `style="--c:var(--r${c})"` : ''}>${t}</button>`).join('')}</div></div>`;
+const buscador = (id, texto, tiras, puestos) => `<div class="barra buscador"><input id="${id}" type="search" placeholder="${texto}" aria-label="${texto}" value="${esc(F[id])}">
   <button class="claro filtro" data-do="filtros" aria-expanded="${conFiltros}" aria-label="Filtros${puestos ? `, ${puestos} puestos` : ''}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>${puestos ? `<span>${puestos}</span>` : ''}</button></div>
-  ${conFiltros ? `<div class="selects">${selects}${puestos ? '<button class="claro" data-do="limpiar">Limpiar</button>' : ''}</div>` : ''}`;
+  ${conFiltros ? `<div class="filtros"><div>${tiras}${puestos ? '<button class="enlace" data-do="limpiar">Limpiar filtros</button>' : ''}</div></div>` : ''}`;
 
 function cuantoFalta() {
   const m = Math.max(1, Math.ceil((E.vuelve - Date.now()) / 60000)), h = Math.floor(m / 60);
@@ -281,9 +283,8 @@ coleccion() {
   const subibles = ids.filter(id => puedeSubir(porId.get(id), C[id]));
   const rep = ids.reduce((s, id) => { const x = Math.max(0, C[id].n - 1); return { n: s.n + x, v: s.v + x * porId.get(id).v }; }, { n: 0, v: 0 });
   return `<h2 class="valor"><small>Tu colección vale</small>${plata(valorTotal())}</h2>
-  ${buscador('q', 'Buscar personaje o serie', `<select id="cat" aria-label="Categoría">${opc({ '': 'Todo', ...CATS }, F.cat)}</select>
-      <select id="r" aria-label="Rareza"><option value="">Toda rareza</option>${opc({ ...RAREZAS }, F.r)}</select>
-      <select id="ord" aria-label="Orden">${opc({ nuevo: 'Más nuevas', valor: 'Más valiosas', rep: 'Más repetidas', nombre: 'Por nombre' }, F.ord)}</select>`, (F.cat !== '') + (F.r !== '') + (F.ord !== 'nuevo'))}
+  ${buscador('q', 'Buscar personaje o serie', tira('Categoría', 'cat', [['', 'Todas'], ...Object.entries(CATS)]) + tira('Rareza', 'r', [['', 'Todas'], ...Object.entries(RAREZAS).map(([v, t]) => [v, t, v])])
+    + tira('Orden', 'ord', [['nuevo', 'Más nuevas'], ['valor', 'Más valiosas'], ['rep', 'Más repetidas'], ['nombre', 'Por nombre']]), (F.cat !== '') + (F.r !== '') + (F.ord !== 'nuevo'))}
       ${subibles.length || rep.n ? `<div class="barra acciones-coleccion">${subibles.length ? `<button class="rojo" data-do="subirTodas">Subir de rango ${subibles.length === 1 ? '1 carta' : subibles.length + ' cartas'}</button>` : ''}
       ${rep.n ? `<button data-do="venderRep">Vender ${rep.n === 1 ? '1 repetida' : rep.n + ' repetidas'} (${plata(rep.v)})</button>` : ''}</div>` : ''}
   ${l.length ? `<div class="grilla">${l.slice(0, mostrar).map(p => carta(p, { h: C[p.id].h > 0, izq: puedeSubir(p, C[p.id]) ? '¡Subila!' : C[p.id].h ? 'Holo' : '', chapa: tengo(p.id) > 1 ? '×' + tengo(p.id) : '' })).join('')}</div>` : '<div class="vacio"><h3>Ninguna carta coincide</h3></div>'}
@@ -303,7 +304,7 @@ albumes() {
   const l = [...albumes.values()].filter(a => (!F.cata || a.c === F.cata) && (!q || sinTilde(a.n).includes(q) || a.ps.some(p => sinTilde(p.n).includes(q))))
     .map(a => ({ a, t: a.ps.filter(p => tengo(p.id)).length })).sort((x, y) => y.t / y.a.ps.length - x.t / x.a.ps.length || y.a.ps[0].v - x.a.ps[0].v);
   return `<h2>Álbumes</h2>
-  ${buscador('qa', 'Buscar serie o personaje', `<select id="cata" aria-label="Categoría">${opc({ '': 'Todo', ...CATS }, F.cata)}</select>`, +(F.cata !== ''))}
+  ${buscador('qa', 'Buscar serie o personaje', tira('Categoría', 'cata', [['', 'Todas'], ...Object.entries(CATS)]), +(F.cata !== ''))}
   ${l.length ? `<div class="lista">${l.slice(0, mostrar).map(({ a, t }) => `<button class="album" data-do="album" data-k="${esc(a.k)}">${foto(a.ps[0])}<span><h3>${esc(a.n)}</h3>${t} de ${a.ps.length}${E.premios.includes(a.k) ? ', completo' : ''}<span class="progreso" style="display:block"><i style="width:${t / a.ps.length * 100}%"></i></span></span></button>`).join('')}</div>` : '<div class="vacio"><h3>Ningún álbum coincide</h3></div>'}
   ${l.length > mostrar ? '<button class="mas" data-do="mas">Ver más</button>' : ''}`;
 },
@@ -489,11 +490,11 @@ let alta = !sesion;
 // Pintada suave: en vez de rehacer la seccion cambia solo lo distinto, y en las grillas la que se va deja lugar y las demas se corren
 let suave = false;
 const claveVista = () => [tab, album, juego, !!lote].join('|');
-const mismo = (a, b) => a.nodeName === b.nodeName && (a.nodeType !== 1 || a.id === b.id && a.classList[0] === b.classList[0] && a.dataset.do === b.dataset.do && a.dataset.n === b.dataset.n);
+const mismo = (a, b) => a.nodeName === b.nodeName && (a.nodeType !== 1 || a.id === b.id && a.classList[0] === b.classList[0] && a.dataset.do === b.dataset.do && a.dataset.n === b.dataset.n && a.dataset.k === b.dataset.k);
 function igualar(a, b) { // deja los hijos de a como los de b
   let x = a.firstChild; const nuevos = [];
   for (const y of [...b.childNodes]) {
-    let z = x; while (z && !mismo(z, y)) z = z.nextSibling;
+    let z = x; while (z && !mismo(z, y)) z = y.nodeType === 1 ? z.nextSibling : null; // un texto suelto nunca saltea elementos
     if (!z) { a.insertBefore(y, x); if (y.nodeType === 1) nuevos.push(y); continue; }
     while (x !== z) { const s = x.nextSibling; x.remove(); x = s; }
     x = z.nextSibling; retocar(z, y);
@@ -518,7 +519,7 @@ function acomodar(a, b) {
   if (quieto.matches) return;
   const pasos = quedan.map(x => { const d = antes.get(x), h = x.getBoundingClientRect(); return [x, d && [d.left - h.left, d.top - h.top]]; });
   for (const [x, d] of pasos) {
-    if (!d) x.animate([{ opacity: 0, transform: 'scale(.7)' }, {}], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1)' });
+    if (!d || Math.hypot(...d) > innerHeight) x.animate([{ opacity: 0, transform: 'scale(.7)' }, {}], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1)' });
     else if (Math.abs(d[0]) + Math.abs(d[1]) > 2) x.animate([{ transform: `translate(${d[0]}px,${d[1]}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.25,.85,.3,1)' });
   }
 }
@@ -764,8 +765,15 @@ const hacer = {
   async tirarTodas() { const { res } = await jugar('tirar', { n: 10 }); lote = res; loteDe = null; ultima = null; anim = true; scrollTo(0, 0); },
   cerrarLote() { if (loteDe) tab = 'tienda'; lote = loteDe = null; scrollTo(0, 0); },
   filtrar({ k }) { filtro = k; },
-  filtros() { conFiltros = !conFiltros; },
-  limpiar() { Object.assign(F, tab === 'albumes' ? { cata: '' } : { cat: '', r: '', ord: 'nuevo' }); mostrar = 60; },
+  async filtros() {
+    const abrir = !conFiltros, cambio = (el, si) => { const h = el.offsetHeight, v = [{ height: 0, opacity: 0 }, { height: h + 'px', opacity: 1 }]; return el.animate(si ? v : v.reverse(), { duration: si ? 380 : 260, easing: 'cubic-bezier(.25,.85,.3,1)' }).finished; };
+    if (!abrir && !quieto.matches) await cambio(main.querySelector('.filtros'), false);
+    conFiltros = abrir; suave = true; pintar();
+    if (abrir && !quieto.matches) cambio(main.querySelector('.filtros'), true).catch(() => {});
+    return false;
+  },
+  elegirFiltro({ k, n }) { const base = k === 'ord' ? 'nuevo' : ''; F[k] = String(F[k]) === n ? base : n; mostrar = 60; suave = true; },
+  limpiar() { Object.assign(F, tab === 'albumes' ? { cata: '' } : { cat: '', r: '', ord: 'nuevo' }); mostrar = 60; suave = true; },
   ver(d) { abrirFicha(d.id); return false; },
   cerrar() { cerrarFicha(); return false; },
   girar() { darVuelta(); return false; },
@@ -891,7 +899,7 @@ function animarVista() {
       aparecer(lista, 26, 45);
       main.querySelectorAll('.progreso i,.medidor i').forEach(x => x.animate([{ transform: 'scaleX(0)', transformOrigin: 'left' }, { transform: 'scaleX(1)', transformOrigin: 'left' }], { duration: 800, delay: 180, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
     } else if (filtro !== filtroVisto) aparecer(lista, 26, 45);
-    if (conFiltros && !filtrosVistos) aparecer(main.querySelectorAll('.selects>*'), -10, 35);
+    if (conFiltros && !filtrosVistos) aparecer(main.querySelectorAll('.filtros .tira'), -12, 60);
     if (tiradasVistas !== null && n !== tiradasVistas) main.querySelector('.cuenta')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.28)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
   }
   vistaVista = clave; filtroVisto = filtro; tiradasVistas = n; filtrosVistos = conFiltros;
@@ -967,7 +975,7 @@ let espera;
 main.addEventListener('input', e => {
   const k = e.target.id; if (!(k in F) || e.target.type !== 'search') return;
   F[k] = e.target.value; mostrar = 60;
-  if (k === 'qj') { clearTimeout(espera); espera = setTimeout(() => cargarTab().then(pintar, fallo), 300); } else pintar();
+  if (k === 'qj') { clearTimeout(espera); espera = setTimeout(() => cargarTab().then(pintar, fallo), 300); } else { suave = true; pintar(); }
 });
 main.addEventListener('change', e => { const t = e.target; if (t.tagName === 'SELECT') { F[t.id] = t.value; mostrar = 60; pintar(); } });
 main.addEventListener('submit', e => {
