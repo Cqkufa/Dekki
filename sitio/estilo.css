@@ -445,3 +445,6 @@ button.enlace{background:none;color:var(--suave);text-decoration:underline;text-
 #codigo p{margin:0 0 8px;color:var(--suave)}
 #codigo output{display:block;padding:18px 8px;margin-bottom:8px;border-radius:18px;background:var(--panel2);color:#ffd66b;font-weight:800;font-size:clamp(19px,6.2vw,26px);letter-spacing:.04em;text-align:center;white-space:nowrap;user-select:all;-webkit-user-select:all}
 #codigo button{width:100%}
+
+/* Los retratos de Valorant vienen de cuerpo entero: se acercan */
+img[src*="valorant-api"]{transform:scale(1.8);transform-origin:50% 8%}

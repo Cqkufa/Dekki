@@ -1,6 +1,6 @@
 {
 // ---------- Ajustes del juego. Ojo: manda el servidor (servidor/juego.sql); si cambias un numero aca, cambialo tambien alla ----------
-const TIRADAS_POR_DIA = 7;
+const TIRADAS_POR_DIA = 10;
 const RAREZAS = ['Común', 'Rara', 'Épica', 'Legendaria', 'Mítica'];
 const PROB = [.60, .25, .105, .04, .005];
 const GARANTIA = 50;        // tiradas sin legendaria hasta que sale una asegurada
@@ -21,6 +21,7 @@ const SOBRES = [
   { k: 'epico', n: 'Épico', d: 'Una épica o mejor', g: 'top', minimo: 2, tapa: 'Killua Zoldyck', a: '#5a1fa8', b: '#c78bff' },
   { k: 'legendario', n: 'Legendario', d: 'Una legendaria o mejor', g: 'top', minimo: 3, tapa: 'Zoro Roronoa', a: '#8f4300', b: '#ffd257', foil: 1 },
   { k: 'holo', n: 'Holográfico', d: 'Una holo segura', g: 'top', holo: 1, cant: 3, tapa: 'Satoru Gojou', a: '#1450b8', b: '#ff8fd0', foil: 1 },
+  { k: 'c-arg', n: 'Argentina', c: 'arg', g: 'cat', tapa: 'Obelisco', a: '#1b6fb0', b: '#e4f5ff' },
   { k: 'c-anime', n: 'Anime', c: 'anime', g: 'cat', tapa: 'Levi', a: '#a3122b', b: '#ff9c6b' },
   { k: 'c-juego', n: 'Videojuegos', c: 'juego', g: 'cat', tapa: 'Kratos', a: '#0f4f9e', b: '#59d0ff' },
   { k: 'c-peli', n: 'Películas', c: 'peli', g: 'cat', tapa: 'Darth Vader', a: '#2b2b38', b: '#d2d6e4' },
@@ -34,10 +35,13 @@ const SOBRES = [
     ['Star Wars', 'peli', ['Star Wars'], '#0c1c3a', '#ffe14d'], ['Marvel', 'peli', ['Marvel'], '#b0121b', '#ff9d7a'], ['DC', 'peli', ['DC'], '#0c3b86', '#8dbdff'], ['Terror', 'peli', ['Terror'], '#3d0710', '#ff5a3d'], ['Disney y Pixar', 'peli', ['Disney', 'Pixar y Toy Story'], '#1b56c4', '#ffb3e1'], ['Harry Potter', 'peli', ['Harry Potter'], '#5c1020', '#f0c35a'],
     ['Cartoons', 'serie', ['Cartoons', 'Los Simpson', 'South Park', 'Family Guy', 'Rick and Morty', 'Futurama', 'Avatar: The Last Airbender', 'Bob Esponja', 'Adventure Time', 'Looney Tunes', 'Dibujos clásicos'], '#0e82b8', '#ffe24d', 'Bart Simpson'], ['Breaking Bad', 'serie', ['Breaking Bad'], '#22562a', '#e6e85c', 'Jesse Pinkman'], ['Game of Thrones', 'serie', ['Game of Thrones'], '#29343f', '#a9d3e6'], ['Stranger Things', 'serie', ['Stranger Things'], '#7a0c18', '#ff6a5c', 'Eleven'], ['Comedias', 'serie', ['Friends', 'The Office', 'The Big Bang Theory', 'Brooklyn Nine-Nine', 'How I Met Your Mother', 'Seinfeld', 'Modern Family', 'Community', 'Parks and Recreation', 'Two and a Half Men'], '#a84a00', '#ffe08a', 'Michael Scott'],
     ['Música argentina', 'musica', ['Música argentina'], '#1f77b8', '#dff3ff', 'Charly García'], ['Rock', 'musica', ['Leyendas del rock', 'Rock moderno y alternativo'], '#1d1520', '#ff5a4d', 'Kurt Cobain'], ['Pop', 'musica', ['Pop'], '#c0277f', '#ffc6ea', 'Michael Jackson'], ['Rap', 'musica', ['Rap y hip hop'], '#4a2e00', '#ffd257', 'Eminem'], ['K-pop', 'musica', ['K-pop y J-pop'], '#6b3fd1', '#ffb6e6', 'Jungkook'], ['Latinos y urbano', 'musica', ['Latinos y urbano'], '#b5331b', '#ffd447', 'Bad Bunny'], ['Bandas', 'musica', ['Bandas'], '#12544a', '#ffcf7a', 'Queen'],
+    ['Fútbol argentino', 'arg', ['Fútbol argentino'], '#1a62ab', '#bfe8ff', 'Lionel Messi'], ['Tele argentina', 'arg', ['El Eternauta', 'Los Simuladores', 'Casados con hijos', 'Okupas', 'El Marginal', 'Relatos Salvajes', 'Esperando la carroza', 'Nueve reinas', 'El secreto de sus ojos', 'El hijo de la novia', 'Metegol', 'Peter Capusotto y sus videos', 'Muñeca Brava', 'Floricienta', 'Chiquititas', 'Patito Feo', 'Violetta', 'Soy Luna', 'Casi ángeles', 'Historietas argentinas'], '#c2402a', '#ffd257', 'Juan Salvo'],
+    ['Bichos argentinos', 'arg', ['Animales argentinos'], '#2b6b3c', '#d9efa0', 'Carpincho'], ['Bodegón', 'arg', ['Comida argentina'], '#8a3b12', '#ffd08a', 'Asado'],
+    ['League of Legends', 'juego', ['League of Legends'], '#0a2a45', '#e2b95b', 'Ahri'], ['Valorant', 'juego', ['Valorant'], '#c22f3c', '#ffe3dd', 'Jett'], ['FNAF', 'juego', ["Five Nights at Freddy's"], '#1c1330', '#ff9a4d', 'Freddy Fazbear'],
   ].map(([n, g, s, a, b, tapa]) => ({ k: 't-' + n, n, g, s, a, b, tapa })),
 ];
-const CATS = { anime: 'Anime', juego: 'Videojuegos', peli: 'Películas', serie: 'Series y cartoons', musica: 'Música' };
-const PESO = { anime: .5, juego: .125, peli: .125, serie: .125, musica: .125 }; // que tan seguido sale cada categoria
+const CATS = { arg: 'Argentina', anime: 'Anime', juego: 'Videojuegos', peli: 'Películas', serie: 'Series y cartoons', musica: 'Música' };
+const PESO = { anime: .4, arg: .15, juego: .1125, peli: .1125, serie: .1125, musica: .1125 }; // que tan seguido sale cada categoria
 
 const P = window.PERSONAJES, porId = new Map(P.map(p => [p.id, p]));
 const $ = s => document.querySelector(s), main = $('#main'), ficha = $('#ficha');
@@ -47,12 +51,12 @@ const sinTilde = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLower
 const uno = a => a[Math.floor(Math.random() * a.length)];
 
 // Albumes: las series y los anime necesitan 20 personajes, el resto 3; los demas van a "Sueltos"
-const ALBUM_MIN = { anime: 20, serie: 20, juego: 3, peli: 3, musica: 3 };
+const ALBUM_MIN = { arg: 3, anime: 20, serie: 20, juego: 3, peli: 3, musica: 3 };
 const cuenta = {};
 for (const p of P) cuenta[p.c + p.s] = (cuenta[p.c + p.s] || 0) + 1;
 const albumes = new Map();
 for (const p of P) {
-  p.a = cuenta[p.c + p.s] >= ALBUM_MIN[p.c] ? p.s : 'Sueltos de ' + CATS[p.c].toLowerCase();
+  p.a = cuenta[p.c + p.s] >= ALBUM_MIN[p.c] ? p.s : 'Sueltos de ' + (p.c === 'arg' ? CATS.arg : CATS[p.c].toLowerCase());
   const k = p.c + '|' + p.a;
   if (!albumes.has(k)) albumes.set(k, { k, c: p.c, n: p.a, ps: [] });
   albumes.get(k).ps.push(p);
@@ -294,7 +298,7 @@ tienda() {
   <section class="panel"><h3>Tu cuenta: ${esc(E.nombre)}</h3><p>Tu partida se guarda sola: entrá desde cualquier compu o celular con tu usuario.</p>
   <form id="canje" class="pegar"><input name="codigo" type="text" autocomplete="off" spellcheck="false" placeholder="¿Tenés un código de regalo?" aria-label="Código de regalo" required><button>Canjear</button></form>
   <div class="acciones"><button class="claro" data-do="pedirCodigo">Código de recuperación</button><button class="claro" data-do="salir">Cerrar sesión</button></div></section>
-  <p class="nota" style="margin-top:24px">Datos e imágenes: AniList, TVmaze (CC BY-SA) y Wikipedia. Los personajes son de sus dueños; esto es un juego de fans.</p>`;
+  <p class="nota" style="margin-top:24px">Datos e imágenes: AniList, TVmaze (CC BY-SA), Wikipedia y Riot Games. Los personajes son de sus dueños; esto es un juego de fans.</p>`;
 },
 tradeo() {
   const lado = (l, k) => l.map(([id, h], i) => mini(id, h, k, i)).join('');
