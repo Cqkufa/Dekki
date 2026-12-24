@@ -230,7 +230,7 @@ tirar() {
   const izq = `<div class="izq"><p class="cuenta">${n}</p><h2>${n === 1 ? 'tirada te queda' : 'tiradas te quedan'}</h2>
     ${n ? '' : `<p class="nota">Mañana tenés ${TIRADAS_POR_DIA} más.</p>`}
     <div class="acciones">${!n ? '<button class="rojo" data-tab="adivina">Ganar tiradas</button><button class="claro" data-tab="tienda">Comprar</button>' : `<button class="rojo" data-do="tirar">Tirar una</button>
-    <button class="claro" data-do="tirarTodas" ${n > 1 ? '' : 'disabled'}>Tirar ${Math.min(n, 10) > 1 ? Math.min(n, 10) : 'varias'} juntas</button>`}</div>
+    <button class="claro" data-do="tirarTodas" ${n > 1 ? '' : 'disabled'}>${Math.min(n, 10) > 1 ? Math.min(n, 10) : 'Varias'} juntas</button>`}</div>
     <div class="medidor">Legendaria asegurada en ${GARANTIA - E.sin}<div><i style="width:${E.sin / GARANTIA * 100}%"></i></div></div></div>`;
   if (lote) return `<div class="barra"><h2>${loteDe ? `Sobre ${esc(loteDe.n)}` : `Salieron ${lote.length}`}</h2></div>
     <div class="grilla">${lote.map((x, i) => carta(porId.get(x.id), { i, base: true, h: x.h, chapa: x.nueva ? 'Nueva' : '', izq: x.h ? 'Holo' : '', clase: anim ? 'sale' : '' })).join('')}</div>

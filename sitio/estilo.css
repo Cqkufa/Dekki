@@ -315,13 +315,11 @@ nav button{font-size:21px;font-weight:800;font-stretch:112%;text-align:left;colo
 nav button[aria-current]{color:var(--rojo);box-shadow:none}
 header.abierto nav{display:flex}
 header.abierto::after{content:'';position:fixed;inset:0;z-index:-1;background:#08041499}
-.mesa .izq{grid-template-columns:auto auto;justify-content:center;align-items:center;gap:14px 12px}
+.mesa .izq{grid-template-columns:1fr auto auto 1fr;align-items:center;gap:14px 12px}
 .mesa .izq>*{grid-column:1/-1}
-.mesa .izq .cuenta{grid-column:1;font-size:58px}
-.mesa .izq h2{grid-column:2;font-size:clamp(20px,6.2vw,26px)}
+.mesa .izq .cuenta{grid-column:2;font-size:58px}
+.mesa .izq h2{grid-column:3;font-size:clamp(20px,6.2vw,26px)}
 .mesa .izq .nota{margin:0}
-.mesa .izq .acciones{width:100%;display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
-.mesa .izq .acciones button{min-height:56px;padding:8px 10px}.mesa .izq .acciones .rojo{font-size:19px}
 .medidor{max-width:none;background:var(--panel);border-radius:16px;padding:14px 16px;text-align:left;font-weight:600}
 .der.vacia{display:none}
 .hoy{margin-top:32px}
@@ -429,3 +427,6 @@ h1 button{font:inherit;font-stretch:inherit;letter-spacing:inherit;color:inherit
 .buscador~.grilla,.buscador~.lista,.buscador~.vacio{margin-top:20px}
 @media(min-width:821px){.buscador{max-width:640px}.acciones-coleccion button{flex:none}}
 @media(max-height:560px){.giro{--ancho:min(320px,82vw,calc((100dvh - 86px)*.675))}#ficha[open]{gap:10px}.bajo button{width:44px;height:44px;min-height:0}.cara>.carta{padding:7px}.datos{gap:6px;padding:10px}.datos button{min-height:38px;padding:4px 8px;font-size:15px}.datos .copias{font-size:16px;padding:0}.datos .copias b{font-size:24px}.datos .subida{padding:8px 10px;gap:6px;font-size:13px}}
+/* Tirar: los dos botones iguales */
+.mesa .izq .acciones{width:100%;max-width:420px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mesa .izq .acciones button{min-height:56px;padding:8px 6px;font-size:clamp(16px,4.6vw,18px);font-weight:800;white-space:nowrap}
