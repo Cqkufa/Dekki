@@ -436,3 +436,12 @@ h1 button{font:inherit;font-stretch:inherit;letter-spacing:inherit;color:inherit
 .giro{will-change:transform}
 .frente .carta{transition:transform .25s}
 .frente .carta .chapa{top:16px;right:16px;font-size:17px;padding:3px 10px}.frente .carta .chapa.izq{right:auto;left:16px}
+
+/* Recuperar la cuenta */
+button.enlace{background:none;color:var(--suave);text-decoration:underline;text-underline-offset:4px;font-weight:600}
+#codigo{width:min(420px,calc(100vw - 32px));padding:28px 24px}
+#codigo[open]{display:grid;gap:12px}
+#codigo h2{margin:0}
+#codigo p{margin:0 0 8px;color:var(--suave)}
+#codigo output{display:block;padding:18px 8px;margin-bottom:8px;border-radius:18px;background:var(--panel2);color:#ffd66b;font-weight:800;font-size:clamp(19px,6.2vw,26px);letter-spacing:.04em;text-align:center;white-space:nowrap;user-select:all;-webkit-user-select:all}
+#codigo button{width:100%}

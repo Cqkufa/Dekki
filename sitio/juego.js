@@ -293,7 +293,7 @@ tienda() {
   <p>Además, ${PROB_HOLO * 100}% de las cartas salen holo y valen ×${X_HOLO}. Con repetidas subís una carta de rango: ${SUBIR.slice(0, 4).join(', ')} según el paso. Por categoría: ${Object.entries(PESO).map(([c, x]) => `${CATS[c]} ${(x * 100).toLocaleString('es-AR')}%`).join(', ')}.</p></section>
   <section class="panel"><h3>Tu cuenta: ${esc(E.nombre)}</h3><p>Tu partida se guarda sola: entrá desde cualquier compu o celular con tu usuario.</p>
   <form id="canje" class="pegar"><input name="codigo" type="text" autocomplete="off" spellcheck="false" placeholder="¿Tenés un código de regalo?" aria-label="Código de regalo" required><button>Canjear</button></form>
-  <div class="acciones"><button class="claro" data-do="salir">Cerrar sesión</button></div></section>
+  <div class="acciones"><button class="claro" data-do="pedirCodigo">Código de recuperación</button><button class="claro" data-do="salir">Cerrar sesión</button></div></section>
   <p class="nota" style="margin-top:24px">Datos e imágenes: AniList, TVmaze (CC BY-SA) y Wikipedia. Los personajes son de sus dueños; esto es un juego de fans.</p>`;
 },
 tradeo() {
@@ -368,13 +368,44 @@ function verMemo() {
   return `${VOLVER}<h2>Memotest</h2><p class="nota">${m.fin ? m.gano ? `¡Ganaste! Una tirada y ${plata(PREMIO_MEMO)}. Mañana hay otro.` : 'Se terminaron los turnos. Mañana hay otro.' : `Turno ${m.v + 1} de ${TURNOS_MEMO}. Encontrá los 6 pares.`}</p>
   <div class="memo">${m.c.map((id, i) => { const p = porId.get(id || vuelta?.[i]); return p ? `<div class="abierta r${p.r}">${foto(p)}<b>${esc(p.n)}</b></div>` : `<button data-do="voltear" data-i="${i}" aria-label="Carta ${i + 1}" ${m.fin || vuelta ? 'disabled' : ''}>?</button>`; }).join('')}</div>`;
 }
-const portada = () => `<section class="entrada"><div><h2>${alta ? 'Creá tu cuenta' : 'Entrá a tu colección'}</h2>
+const campoUsuario = '<label>Usuario<input name="nombre" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="16" pattern="[A-Za-z0-9_]+" title="Letras, números o guion bajo"></label>';
+const campoClave = (texto, nueva) => `<label>${texto}<input name="clave" type="password" autocomplete="${nueva ? 'new-password' : 'current-password'}" required minlength="8" maxlength="72"></label>${nueva ? '<p class="nota">Mínimo 8 caracteres.</p>' : ''}`;
+const portada = () => `<section class="entrada"><div>${olvido ? `<h2>Recuperá tu cuenta</h2>
+  <p>Usá el código que guardaste al crearla. Sin ese código no se puede recuperar.</p>
+  <form id="cuenta">${campoUsuario}
+  <label>Código<input name="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required minlength="12" maxlength="20"></label>
+  ${campoClave('Contraseña nueva', true)}
+  <button class="rojo">Cambiar contraseña</button></form>
+  <button class="claro" data-do="olvide">Volver</button>` : `<h2>${alta ? 'Creá tu cuenta' : 'Entrá a tu colección'}</h2>
   <p>${TIRADAS_POR_DIA} tiradas por día y tradeos con otros jugadores.</p>
-  <form id="cuenta"><label>Usuario<input name="nombre" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="16" pattern="[A-Za-z0-9_]+" title="Letras, números o guion bajo"></label>
-  <label>Contraseña<input name="clave" type="password" autocomplete="${alta ? 'new-password' : 'current-password'}" required minlength="8" maxlength="72"></label>
-  ${alta ? '<p class="nota">Mínimo 8 caracteres. Anotala: como no pedimos mail, no se puede recuperar.</p>' : ''}
+  <form id="cuenta">${campoUsuario}${campoClave('Contraseña', alta)}
   <button class="rojo">${alta ? 'Crear cuenta' : 'Entrar'}</button></form>
-  <button class="claro" data-do="cambiarModo">${alta ? 'Ya tengo cuenta' : 'Soy nuevo, crear cuenta'}</button></div></section>`;
+  ${alta ? '' : '<button class="enlace" data-do="olvide">Me olvidé la contraseña</button>'}
+  <button class="claro" data-do="cambiarModo">${alta ? 'Ya tengo cuenta' : 'Soy nuevo, crear cuenta'}</button>`}</div></section>`;
+let olvido = false;
+// Codigo para recuperar la cuenta: se muestra una sola vez, el servidor guarda solo su hash
+const cartel = $('#codigo');
+async function recuperar(accion) {
+  if (sesion.t < Date.now() + 60000) await renovar();
+  return pedir('/functions/v1/recuperar', { accion }, sesion.a);
+}
+function mostrarCodigo(codigo) {
+  cartel.innerHTML = `<h2>Guardá este código</h2><p>Si te olvidás la contraseña, es la única forma de recuperar tu cuenta.</p>
+  <output>${esc(codigo)}</output>
+  <button class="rojo" data-do="copiarCodigo">Copiar código</button><button class="claro" data-do="cerrarCodigo">Ya lo guardé</button>`;
+  if (!cartel.open) cartel.showModal();
+}
+async function ofrecerCodigo() { // a las cuentas de antes, una sola vez por dispositivo
+  try {
+    if (!E.nombre || localStorage.getItem('figus-codigo') === E.nombre) return;
+    const { tiene } = await recuperar('tiene');
+    if (!tiene && (cartel.open || ficha.open || lote || ocupado)) return; // en otro momento
+    localStorage.setItem('figus-codigo', E.nombre); if (tiene) return;
+    cartel.innerHTML = `<h2>Protegé tu cuenta</h2><p>Ahora podés tener un código para recuperarla si te olvidás la contraseña.</p>
+    <button class="rojo" data-do="pedirCodigo">Ver mi código</button><button class="claro" data-do="cerrarCodigo">Ahora no</button>`;
+    cartel.showModal();
+  } catch (e) { console.error(e); }
+}
 let alta = !sesion;
 function pintar() {
   document.body.classList.toggle('afuera', !E.nombre);
@@ -613,6 +644,15 @@ const hacer = {
   otroJugador() { T.con = null; T.doy = []; T.quiero = []; return cargarTab(); },
   salir() { salir(); return false; },
   cambiarModo() { alta = !alta; },
+  olvide() { olvido = !olvido; alta = false; scrollTo(0, 0); },
+  async pedirCodigo() { mostrarCodigo((await recuperar('codigo')).codigo); return false; },
+  async copiarCodigo() {
+    const o = cartel.querySelector('output'), b = cartel.querySelector('[data-do=copiarCodigo]');
+    try { await navigator.clipboard.writeText(o.textContent); b.textContent = '¡Copiado!'; }
+    catch { getSelection().selectAllChildren(o); b.textContent = 'Mantené apretado el código para copiarlo'; }
+    return false;
+  },
+  cerrarCodigo() { cartel.close(); return false; },
   reintentar() { empezar(); return false; },
   sumarDoy({ id, h }) { const x = [id, h ? 1 : 0]; if (T.doy.length < MAX_TRADEO && alcanza([...T.doy, x])) T.doy.push(x); else avisar(`Hasta ${MAX_TRADEO} cartas por lado.`); },
   sumarQuiero({ id, h }) { const x = [id, h ? 1 : 0]; if (T.quiero.length < MAX_TRADEO && alcanza([...T.quiero, x], T.con.cartas)) T.quiero.push(x); else avisar(`Hasta ${MAX_TRADEO} cartas por lado.`); },
@@ -687,7 +727,7 @@ async function hacerlo(f) {
 async function empezar() {
   sinRed = false; pintar(); if (!sesion) return;
   try { await jugar('estado'); } catch (e) { sinRed = !!sesion; fallo(e); }
-  pintar();
+  pintar(); ofrecerCodigo();
 }
 // Cada tanto pregunta si llegaron ofertas o respuestas; en Tradeo, mas seguido
 let ultimoPulso = 0;
@@ -733,7 +773,17 @@ main.addEventListener('submit', e => {
   if (ocupado) return;
   if (e.target.id === 'canje') return void hacerlo(async () => { await jugar('canjear', { codigo: d.codigo }); avisar('¡Código canjeado!'); });
   ocupado = true; document.body.classList.add('ocupado');
-  (async () => { if (alta) await pedir('/functions/v1/registro', d); await entrar(d.nombre, d.clave); alta = false; await empezar(); })()
+  (async () => {
+    let codigo;
+    if (olvido) ({ codigo } = await pedir('/functions/v1/recuperar', { accion: 'cambiar', ...d }));
+    else if (alta) await pedir('/functions/v1/registro', d);
+    const nueva = alta; alta = olvido = false;
+    try { await entrar(d.nombre, d.clave); }
+    catch (e) { pintar(); if (codigo) mostrarCodigo(codigo); throw e; }
+    if (nueva) codigo = (await recuperar('codigo').catch(console.error))?.codigo;
+    if (codigo) mostrarCodigo(codigo);
+    await empezar();
+  })()
     .catch(fallo).finally(() => { ocupado = false; document.body.classList.remove('ocupado'); });
 });
 // Si una imagen no carga queda la inicial del personaje
@@ -747,7 +797,7 @@ addEventListener('storage', e => { if (e.key === CLAVE && !leerSesion() !== !ses
 const VERSION = '__VERSION__';
 let hayNueva = '';
 // Nunca en medio de algo: una jugada, un sobre, un juego, un trato a medio armar o alguien escribiendo
-const libre = () => !ocupado && !abriendo && !lote && !juego && !ficha.open && !T.con && !$('header').classList.contains('abierto')
+const libre = () => !ocupado && !abriendo && !lote && !juego && !ficha.open && !cartel.open && !T.con && !$('header').classList.contains('abierto')
   && !['INPUT', 'SELECT'].includes(document.activeElement?.tagName) && ![...main.querySelectorAll('input')].some(x => x.value);
 async function buscarVersion() {
   if (VERSION.startsWith('__') || document.hidden) return;
