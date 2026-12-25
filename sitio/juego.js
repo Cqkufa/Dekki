@@ -45,8 +45,7 @@ const SOBRES = [
 const CATS = { arg: 'Argentina', anime: 'Anime', juego: 'Videojuegos', peli: 'Películas', serie: 'Series y cartoons', musica: 'Música' };
 const PESO = { anime: .4, arg: .15, juego: .1125, peli: .1125, serie: .1125, musica: .1125 }; // que tan seguido sale cada categoria
 
-const QUIEN = window.QUIEN || {}, MUNDO = window.MUNDO || {}; // una frase por carta para el dorso; si no tiene propia, la de su serie
-const frase = p => QUIEN[p.id] || MUNDO[p.c + '|' + p.s] || '';
+const QUIEN = window.QUIEN || {}; // una frase sobre el personaje, para el dorso
 const P = window.PERSONAJES, porId = new Map(P.map(p => [p.id, p]));
 const $ = s => document.querySelector(s), main = $('#main'), ficha = $('#ficha');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -712,7 +711,7 @@ function abrirFicha(id, atras) {
   const frente = carta(p, { boton: false, h: c?.h > 0, falta: !c, ...carteles }).replace('loading="lazy"', 'decoding="sync"');
   ficha.innerHTML = `<div class="giro"><div class="hoja ${!nueva && atras ? 'girada ver-atras' : ''}"><div class="cara frente">${frente}</div>
     <div class="cara atras"><div class="carta lomo r${rango(p)} ${c?.h ? 'holo' : ''}"><div class="datos trama${trama(id)}">
-    ${frase(p) ? `<p class="quien">${esc(frase(p))}</p>` : ''}
+    ${QUIEN[id] ? `<p class="quien">${esc(QUIEN[id])}</p>` : ''}
     <p class="copias">${c ? `Tenés <b>${c.n}</b>${c.h ? ` y <b>${c.h}</b> holo` : ''}` : 'Todavía no la tenés'}</p>
     ${c ? subida(p, c) : ''}
     <div class="tres">${c?.n ? tresBoton('vender', id, 'plata', `Vender ${plata(precio(id))}`) : ''}${c?.h ? tresBoton('vender', id, 'holo', `Holo ${plata(precio(id, true))}`, 'data-h="1"') : ''}
