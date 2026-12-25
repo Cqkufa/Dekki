@@ -887,7 +887,6 @@ window.PERSONAJES=[
 {"id":"w84832164","n":"Billy Hargrove","s":"Stranger Things","c":"serie","img":"https://upload.wikimedia.org/wikipedia/en/6/62/Billy_Hargrove_in_Stranger_Things_season_3.webp","r":0,"v":12},
 {"id":"w68502268","n":"Wos","s":"Música argentina","c":"musica","img":"https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Wos_2023_%28cropped%29.jpg/500px-Wos_2023_%28cropped%29.jpg","r":0,"v":11},
 {"id":"w62546362","n":"Khea","s":"Música argentina","c":"musica","img":"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Khea_-_Openair_Frauenfeld_2019_02.jpg/500px-Khea_-_Openair_Frauenfeld_2019_02.jpg","r":0,"v":10},
-{"id":"w2724767","n":"Max Mayfield","s":"Stranger Things","c":"serie","img":"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Max_Mayfield%2C_Miami%2C_August_02%2C_2005.jpg/500px-Max_Mayfield%2C_Miami%2C_August_02%2C_2005.jpg","r":0,"v":10},
 {"id":"w2633532","n":"Divididos","s":"Bandas","c":"musica","img":"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Divididos.JPG/500px-Divididos.JPG","r":0,"v":11},
 {"id":"w7231631","n":"Los Piojos","s":"Bandas","c":"musica","img":"https://upload.wikimedia.org/wikipedia/commons/6/63/LosPiojosRiverPlate.jpg","r":0,"v":10},
 {"id":"w67255685","n":"Lucifer Morningstar","s":"Lucifer","c":"serie","img":"https://upload.wikimedia.org/wikipedia/en/c/cf/Lucifer_Morningstar_%28Lucifer%29.jpg","r":0,"v":10},
