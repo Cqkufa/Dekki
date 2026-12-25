@@ -228,7 +228,7 @@ function sobre(s, extra = '') {
 function carta(p, { h, chapa, izq, boton = true, falta, base, clase = '', i = 0 } = {}) {
   const c = E.cartas[p.id], e = boton ? 'button' : 'div', subida = !base && !falta && c, r = subida ? rango(p) : p.r;
   return `<${e} class="carta r${r} ${h ? 'holo' : ''} ${falta ? 'falta' : ''} ${clase}" style="--i:${i}" ${boton ? `data-do="ver" data-id="${p.id}"` : ''}>
-  ${chapa ? `<span class="chapa">${chapa}</span>` : ''}${izq ? `<span class="chapa izq">${izq}</span>` : ''}
+  ${chapa ? `<span class="chapa">${chapa}</span>` : ''}${izq ? `<span class="chapa lado">${izq}</span>` : ''}
   <span class="foto"><i>${esc(p.n[0])}</i>${foto(p)}${!falta && (h || r >= 3) ? BRILLOS : ''}</span>
   <span class="pie"><b>${esc(p.n)}</b><small>${esc(p.s)}</small><small class="fila"><span>${RAREZAS[r]}${subida ? estrella(p) : ''}</span><span>${plata(p.v * (h ? X_HOLO : 1) + (subida ? extra(p, c) : 0))}</span></small></span>${clase === 'sale' ? `<span class="reverso" aria-hidden="true">${reverso()}</span>` : ''}</${e}>`;
 }
